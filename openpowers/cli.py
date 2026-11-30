@@ -127,7 +127,11 @@ def init(_args):
 
 
 def gate(args):
-    run = gates.GATES[(args.command, "pre" if args.pre else "post")]
+    when = "pre" if args.pre else "post"
+    run = gates.GATES.get((args.command, when))
+    if run is None:
+        print(f"error: {args.command} --{when} is not implemented yet", file=sys.stderr)
+        return 1
     return run(Path.cwd(), args.change)
 
 
@@ -141,7 +145,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="openpowers")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init", help="check dependencies and set up OpenSpec for opencode")
-    for name in ("grill", "propose"):
+    for name in sorted({step for step, _ in gates.GATES}):
         step = commands.add_parser(name, help=f"gate for the {name} step")
         step.add_argument("--change", required=True, type=change_name, help="openspec change name")
         when = step.add_mutually_exclusive_group(required=True)

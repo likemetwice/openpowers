@@ -4,8 +4,9 @@ import json
 import re
 import subprocess
 import sys
+from pathlib import Path
 
-from openpowers import evidence, grill, schema, trace
+from openpowers import evidence, grill, schema, superpowers, trace
 
 
 def change_dir(project, change):
@@ -152,9 +153,72 @@ def propose_post(project, change):
     return finish("propose", "post", problems, evidence.write(project, change, "propose", problems, files))
 
 
+def spec_review_prompt(project, change):
+    """The task the spec-reviewer subagent gets: files to read, the traceability table, the builder check."""
+    directory = change_dir(project, change)
+    specs = sorted((directory / "specs").glob("**/spec.md"))
+    files = [directory / "grill.md", directory / "proposal.md", directory / "design.md", *specs]
+    listing = "\n".join(f"- {f}" for f in files)
+    table = "\n".join(
+        f"| {label} | {', '.join(ids)} |" for label, ids in trace.check(directory).links.items()
+    )
+    builder_check = superpowers.builder_check_prompt(
+        Path.home(), "software engineer", f"these files of the openspec change `{change}`:\n{listing}"
+    )
+    return f"""# Spec review: {change}
+
+You review the openspec change `{change}` against the user's decisions in grill.md.
+Your system prompt holds the rubric and the exact format of spec-review.md.
+
+## Files
+
+{listing}
+
+## Traceability
+
+A script already checked that every Requirement cites decisions and every decision is cited.
+Check that each Requirement implements the decisions it cites, exactly.
+
+| Requirement | Traces |
+|---|---|
+{table}
+
+## Builder check
+
+{builder_check}
+Every place you would have to guess is a question in spec-review.md.
+
+## Output
+
+Write {directory / "spec-review.md"}. Do not edit any other file.
+Reply with only the verdict and that path.
+"""
+
+
+def spec_review_pre(project, change):
+    """propose passed and the change still passes its checks; write the reviewer's prompt file."""
+    problems = project_problems(project) or change_problems(project, change)
+    if not problems:
+        problems = evidence_problems(project, change, "propose") or spec_problems(project, change)[0]
+    prompt = None
+    if not problems:
+        try:
+            prompt = project / ".openpowers" / "prompts" / change / "spec-review.md"
+            text = spec_review_prompt(project, change)
+            prompt.parent.mkdir(parents=True, exist_ok=True)
+            prompt.write_text(text)
+        except superpowers.SuperpowersError as error:
+            problems = [str(error)]
+    code = finish("spec-review", "pre", problems)
+    if code == 0:
+        print(f"next: start the spec-reviewer subagent with: Read {prompt} and follow it.")
+    return code
+
+
 GATES = {
     ("grill", "pre"): grill_pre,
     ("grill", "post"): grill_post,
     ("propose", "pre"): propose_pre,
     ("propose", "post"): propose_post,
+    ("spec-review", "pre"): spec_review_pre,
 }

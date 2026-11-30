@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -175,14 +176,16 @@ class Arguments(GateTest):
 PROPOSAL = "## Why\n\nUsers need CSV.\n\n## What Changes\n\n- Add CSV export.\n"
 
 
-@unittest.skipUnless(shutil.which("openspec"), "openspec is not installed")
-class ProposePostWithRealOpenspec(unittest.TestCase):
-    """propose --post runs the installed openspec, so it is tested against it."""
+class RealChange(unittest.TestCase):
+    """A complete, traced openpowers change in a project set up with the installed openspec."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.project = Path(tmp.name).resolve()
+        self.project = Path(tmp.name).resolve() / "project"
+        self.home = Path(tmp.name).resolve() / "home"
+        self.project.mkdir()
+        self.home.mkdir()
         schema.generate(self.project)
         (self.project / "openspec" / "config.yaml").write_text("schema: spec-driven\n")
         subprocess.run(
@@ -200,14 +203,26 @@ class ProposePostWithRealOpenspec(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
 
-    def post(self):
+    def gate(self, step, when):
+        env = {**os.environ, "HOME": str(self.home)}
         return subprocess.run(
-            [sys.executable, BIN, "propose", "--change", CHANGE, "--post"],
-            cwd=self.project, capture_output=True, text=True,
+            [sys.executable, BIN, step, "--change", CHANGE, when],
+            cwd=self.project, env=env, capture_output=True, text=True,
         )
 
+    def evidence(self, step):
+        return json.loads((self.project / ".openpowers" / "evidence" / CHANGE / f"{step}.json").read_text())
+
+
+@unittest.skipUnless(shutil.which("openspec"), "openspec is not installed")
+class ProposePostWithRealOpenspec(RealChange):
+    """propose --post runs the installed openspec, so it is tested against it."""
+
+    def post(self):
+        return self.gate("propose", "--post")
+
     def evidence(self):
-        return json.loads((self.project / ".openpowers" / "evidence" / CHANGE / "propose.json").read_text())
+        return super().evidence("propose")
 
     def test_complete_traced_change_passes(self):
         result = self.post()
@@ -243,6 +258,58 @@ class ProposePostWithRealOpenspec(unittest.TestCase):
         result = self.post()
         self.assertEqual(result.returncode, 1)
         self.assertIn("error: openspec validate:", result.stderr)
+
+
+BUILDER_CHECK = """# Builder Check Prompt
+
+```
+You are a talented [DOMAIN, e.g. "software engineer"]. Read [DOCUMENT_PATH].
+Report only the questions you'd still need answered.
+```
+"""
+
+
+@unittest.skipUnless(shutil.which("openspec"), "openspec is not installed")
+class SpecReviewPreWithRealOpenspec(RealChange):
+    def setUp(self):
+        super().setUp()
+        plugin = self.home / ".cache/opencode/npm/git-superpowers-abc/123/node_modules/superpowers"
+        (plugin / "skills/brainstorming").mkdir(parents=True)
+        (plugin / "skills/brainstorming/builder-check-prompt.md").write_text(BUILDER_CHECK)
+        self.prompt = self.project / ".openpowers" / "prompts" / CHANGE / "spec-review.md"
+
+    def test_writes_prompt_after_propose_passed(self):
+        self.assertEqual(self.gate("propose", "--post").returncode, 0)
+        result = self.gate("spec-review", "--pre")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"next: start the spec-reviewer subagent with: Read {self.prompt} and follow it.", result.stdout)
+        text = self.prompt.read_text()
+        self.assertIn(f"- {self.change / 'grill.md'}", text)
+        self.assertIn(f"- {self.change / 'specs/export/spec.md'}", text)
+        self.assertIn("| specs/export/spec.md: ADDED Requirement 'Export to CSV' | D1, D2 |", text)
+        self.assertIn("You are a talented software engineer. Read these files of the openspec change", text)
+        self.assertNotIn("[DOMAIN", text)
+        self.assertIn(f"Write {self.change / 'spec-review.md'}. Do not edit any other file.", text)
+
+    def test_fails_without_propose_evidence(self):
+        result = self.gate("spec-review", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no evidence for step propose", result.stderr)
+        self.assertFalse(self.prompt.exists())
+
+    def test_spec_broken_after_propose_is_caught(self):
+        self.gate("propose", "--post")
+        self.write("specs/export/spec.md", SPEC.replace("Traces: D3\n", ""))
+        result = self.gate("spec-review", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("has no `Traces:` line", result.stderr)
+
+    def test_fails_when_superpowers_is_not_installed(self):
+        self.gate("propose", "--post")
+        shutil.rmtree(self.home / ".cache")
+        result = self.gate("spec-review", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("installed superpowers plugin not found", result.stderr)
 
 
 if __name__ == "__main__":
