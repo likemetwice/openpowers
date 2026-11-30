@@ -60,6 +60,40 @@ class Install(unittest.TestCase):
             agents.install(self.project)
 
 
+class InstallSkills(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.project = Path(tmp.name)
+        self.skill = self.project / ".opencode" / "skills" / "openpowers-spec-review" / "SKILL.md"
+
+    def test_copies_skills(self):
+        self.assertEqual(agents.install_skills(self.project), ["openpowers-spec-review"])
+        self.assertTrue(self.skill.read_text().startswith("---\nname: openpowers-spec-review\n"))
+
+    def test_replaces_an_older_copy(self):
+        self.skill.parent.mkdir(parents=True)
+        self.skill.write_text("old")
+        (self.skill.parent / "stale.md").write_text("stale")
+        agents.install_skills(self.project)
+        self.assertNotEqual(self.skill.read_text(), "old")
+        self.assertFalse((self.skill.parent / "stale.md").exists())
+
+
+class SpecReviewSkill(unittest.TestCase):
+    """The skill follows the CLI's own words, so both must stay in sync."""
+
+    def test_quotes_the_marker_that_spec_review_pre_prints(self):
+        import inspect
+
+        from openpowers import gates
+
+        skill = (TEMPLATES / "skills" / "openpowers-spec-review" / "SKILL.md").read_text()
+        marker = "start the spec-reviewer subagent with:"
+        self.assertIn(marker, skill)
+        self.assertIn(marker, inspect.getsource(gates.spec_review_pre))
+
+
 class RolePrompt(unittest.TestCase):
     """The prompt's example of spec-review.md must pass the script that checks real reports (rule 8)."""
 

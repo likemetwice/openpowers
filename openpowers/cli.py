@@ -122,6 +122,7 @@ def init(_args):
         print(f"ok: schema {schema.NAME} {path}")
         path = agents.install(project)
         print(f"ok: agents {', '.join(agents.ROLES)} in {path}")
+        print(f"ok: skills {', '.join(agents.install_skills(project))} in .opencode/skills")
     except (schema.SchemaError, agents.AgentsError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

@@ -1,6 +1,7 @@
-"""Install openpowers roles as opencode agents: a system prompt file plus an `agent` entry (ADR-0004)."""
+"""Install openpowers into an opencode project: roles as agents (ADR-0004) and the thin step skills."""
 
 import json
+import shutil
 
 from openpowers.schema import TEMPLATES
 
@@ -50,3 +51,14 @@ def install(project):
     config.parent.mkdir(parents=True, exist_ok=True)
     config.write_text(json.dumps(data, indent=2) + "\n")
     return config
+
+
+def install_skills(project):
+    """Copy every openpowers skill into .opencode/skills, replacing older copies. Return their names."""
+    target = project / ".opencode" / "skills"
+    names = []
+    for skill in sorted((TEMPLATES / "skills").iterdir()):
+        shutil.rmtree(target / skill.name, ignore_errors=True)
+        shutil.copytree(skill, target / skill.name)
+        names.append(skill.name)
+    return names
