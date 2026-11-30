@@ -41,6 +41,24 @@ def find_superpowers(project, home):
     return None
 
 
+GRILLING_SOURCE = "https://github.com/mattpocock/skills"
+
+
+def skill_dirs(project, home):
+    """Directories opencode loads skills from: project first, then global."""
+    dirs = [base / sub / "skills" for base in (project, home) for sub in (".opencode", ".claude", ".agents")]
+    return dirs + [home / ".config" / "opencode" / "skills"]
+
+
+def find_skill(name, project, home):
+    """Return the SKILL.md of the named skill, or None."""
+    for d in skill_dirs(project, home):
+        skill = d / name / "SKILL.md"
+        if skill.is_file():
+            return skill
+    return None
+
+
 def init(_args):
     missing = 0
     for name, install in REQUIRED_COMMANDS.items():
@@ -61,6 +79,13 @@ def init(_args):
         )
     else:
         print(f"ok: superpowers {config}")
+
+    skill = find_skill("grilling", Path.cwd(), Path.home())
+    if skill is None:
+        missing += 1
+        print(f"error: grilling skill not found; install it from {GRILLING_SOURCE}", file=sys.stderr)
+    else:
+        print(f"ok: grilling {skill}")
     return 1 if missing else 0
 
 

@@ -33,6 +33,12 @@ class Sandbox:
         path.write_text(data if isinstance(data, str) else json.dumps(data))
         return path
 
+    def add_skill(self, skills_dir, name):
+        skill = skills_dir / name / "SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text(f"---\nname: {name}\n---\n")
+        return skill
+
     def run_init(self):
         env = {**os.environ, "PATH": str(self.bin), "HOME": str(self.home)}
         return subprocess.run(
@@ -51,6 +57,7 @@ class InitChecksCommands(InitTest):
     def setUp(self):
         super().setUp()
         self.box.write_config(self.box.project / ".opencode" / "opencode.json", {"plugins": [SUPERPOWERS]})
+        self.box.add_skill(self.box.home / ".agents" / "skills", "grilling")
 
     def test_passes_when_all_commands_on_path(self):
         self.box.add_commands(REQUIRED)
@@ -77,6 +84,7 @@ class InitChecksSuperpowers(InitTest):
     def setUp(self):
         super().setUp()
         self.box.add_commands(REQUIRED)
+        self.box.add_skill(self.box.home / ".agents" / "skills", "grilling")
 
     def assert_found_in(self, config):
         result = self.box.run_init()
@@ -110,6 +118,43 @@ class InitChecksSuperpowers(InitTest):
 
     def test_invalid_json_is_skipped(self):
         self.box.write_config(self.box.project / "opencode.json", "{not json")
+        self.assert_missing()
+
+
+class InitChecksGrilling(InitTest):
+    def setUp(self):
+        super().setUp()
+        self.box.add_commands(REQUIRED)
+        self.box.write_config(self.box.project / ".opencode" / "opencode.json", {"plugins": [SUPERPOWERS]})
+
+    def assert_found(self, skill):
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"ok: grilling {skill}", result.stdout)
+
+    def assert_missing(self):
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("error: grilling skill not found", result.stderr)
+
+    def test_project_skill(self):
+        self.assert_found(self.box.add_skill(self.box.project / ".opencode" / "skills", "grilling"))
+
+    def test_global_agents_skill(self):
+        self.assert_found(self.box.add_skill(self.box.home / ".agents" / "skills", "grilling"))
+
+    def test_global_opencode_config_skill(self):
+        self.assert_found(self.box.add_skill(self.box.home / ".config" / "opencode" / "skills", "grilling"))
+
+    def test_project_skill_wins_over_global(self):
+        self.box.add_skill(self.box.home / ".agents" / "skills", "grilling")
+        self.assert_found(self.box.add_skill(self.box.project / ".claude" / "skills", "grilling"))
+
+    def test_missing_when_absent(self):
+        self.assert_missing()
+
+    def test_directory_without_skill_md_does_not_count(self):
+        (self.box.home / ".agents" / "skills" / "grilling").mkdir(parents=True)
         self.assert_missing()
 
 
