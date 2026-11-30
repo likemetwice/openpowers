@@ -127,11 +127,7 @@ def init(_args):
 
 
 def gate(args):
-    when = "pre" if args.pre else "post"
-    run = gates.GATES.get((args.command, when))
-    if run is None:
-        print(f"error: {args.command} --{when} is not implemented yet", file=sys.stderr)
-        return 1
+    run = gates.GATES[(args.command, "pre" if args.pre else "post")]
     return run(Path.cwd(), args.change)
 
 

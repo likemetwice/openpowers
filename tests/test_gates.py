@@ -1,11 +1,14 @@
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+from openpowers import schema
 from tests.test_grill import VALID
+from tests.test_trace import GRILL, SPEC
 
 BIN = Path(__file__).resolve().parent.parent / "bin" / "openpowers"
 CHANGE = "add-csv-export"
@@ -168,10 +171,78 @@ class Arguments(GateTest):
     def test_pre_and_post_together_are_rejected(self):
         self.assertEqual(self.gate("grill", "--pre", "--post").returncode, 2)
 
-    def test_unimplemented_gate_says_so(self):
-        result = self.gate("propose", "--post")
+
+PROPOSAL = "## Why\n\nUsers need CSV.\n\n## What Changes\n\n- Add CSV export.\n"
+
+
+@unittest.skipUnless(shutil.which("openspec"), "openspec is not installed")
+class ProposePostWithRealOpenspec(unittest.TestCase):
+    """propose --post runs the installed openspec, so it is tested against it."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.project = Path(tmp.name).resolve()
+        schema.generate(self.project)
+        (self.project / "openspec" / "config.yaml").write_text("schema: spec-driven\n")
+        subprocess.run(
+            ["openspec", "new", "change", CHANGE, "--schema", "openpowers"],
+            cwd=self.project, capture_output=True, check=True,
+        )
+        self.change = self.project / "openspec" / "changes" / CHANGE
+        self.write("grill.md", GRILL)
+        self.write("proposal.md", PROPOSAL)
+        self.write("design.md", "## Context\n\nStdlib csv module.\n")
+        self.write("specs/export/spec.md", SPEC)
+
+    def write(self, name, text):
+        path = self.change / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def post(self):
+        return subprocess.run(
+            [sys.executable, BIN, "propose", "--change", CHANGE, "--post"],
+            cwd=self.project, capture_output=True, text=True,
+        )
+
+    def evidence(self):
+        return json.loads((self.project / ".openpowers" / "evidence" / CHANGE / "propose.json").read_text())
+
+    def test_complete_traced_change_passes(self):
+        result = self.post()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        record = self.evidence()
+        self.assertTrue(record["pass"])
+        self.assertEqual(
+            sorted(record["files"]),
+            [f"openspec/changes/{CHANGE}/{name}" for name in ("design.md", "grill.md", "proposal.md", "specs/export/spec.md")],
+        )
+
+    def test_missing_design_fails(self):
+        (self.change / "design.md").unlink()
+        result = self.post()
         self.assertEqual(result.returncode, 1)
-        self.assertIn("propose --post is not implemented yet", result.stderr)
+        self.assertIn("artifact design is ready, not done", result.stderr)
+        self.assertFalse(self.evidence()["pass"])
+
+    def test_untraced_requirement_fails(self):
+        self.write("specs/export/spec.md", SPEC.replace("Traces: D3\n", ""))
+        result = self.post()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("REMOVED Requirement 'Legacy JSON export' has no `Traces:` line", result.stderr)
+        self.assertIn("D3 from grill.md is not traced by any Requirement", result.stderr)
+
+    def test_openspec_validate_errors_fail(self):
+        # A requirement without a scenario is an openspec error, independent of tracing.
+        spec = SPEC.replace(
+            "#### Scenario: Two todos\n- **WHEN** the user runs `todo export --csv`\n- **THEN** stdout has the header and two rows\n",
+            "",
+        )
+        self.write("specs/export/spec.md", spec)
+        result = self.post()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("error: openspec validate:", result.stderr)
 
 
 if __name__ == "__main__":

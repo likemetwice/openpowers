@@ -5,7 +5,7 @@ import re
 import subprocess
 import sys
 
-from openpowers import evidence, grill, schema
+from openpowers import evidence, grill, schema, trace
 
 
 def change_dir(project, change):
@@ -107,8 +107,54 @@ def propose_pre(project, change):
     return code
 
 
+def openspec_json(project, *args):
+    """Run an openspec command with --json; return (data, problem)."""
+    result = subprocess.run(
+        ["openspec", *args, "--json"], cwd=project, stdin=subprocess.DEVNULL, capture_output=True, text=True
+    )
+    try:
+        return json.loads(result.stdout), None
+    except ValueError:
+        return None, f"`openspec {' '.join(args)}` failed: {(result.stderr or result.stdout).strip()}"
+
+
+def spec_problems(project, change):
+    """Every artifact done, `openspec validate` clean, traceability intact. Return (problems, files)."""
+    directory = change_dir(project, change)
+    problems = []
+
+    status, error = openspec_json(project, "status", "--change", change)
+    if error:
+        problems.append(error)
+    else:
+        problems += [
+            f"artifact {a['id']} is {a['status']}, not done" for a in status["artifacts"] if a["status"] != "done"
+        ]
+
+    report, error = openspec_json(project, "validate", change)
+    if error:
+        problems.append(error)
+    else:
+        for item in report["items"]:
+            problems += [f"openspec validate: {i['message']}" for i in item["issues"] if i["level"] == "ERROR"]
+
+    problems += trace.check(directory).problems
+    files = [directory / name for name in ("grill.md", "proposal.md", "design.md")]
+    files += sorted((directory / "specs").glob("**/spec.md"))
+    return problems, files
+
+
+def propose_post(project, change):
+    problems = change_problems(project, change)
+    if problems:
+        return finish("propose", "post", problems)
+    problems, files = spec_problems(project, change)
+    return finish("propose", "post", problems, evidence.write(project, change, "propose", problems, files))
+
+
 GATES = {
     ("grill", "pre"): grill_pre,
     ("grill", "post"): grill_post,
     ("propose", "pre"): propose_pre,
+    ("propose", "post"): propose_post,
 }
