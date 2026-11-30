@@ -24,9 +24,12 @@ class Sandbox:
 
     def add_commands(self, names):
         for name in names:
-            fake = self.bin / name
-            fake.write_text("#!/bin/sh\n")
-            fake.chmod(0o755)
+            self.add_command(name, "")
+
+    def add_command(self, name, body):
+        fake = self.bin / name
+        fake.write_text(f"#!/bin/sh\n{body}\n")
+        fake.chmod(0o755)
 
     def write_config(self, path, data):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -156,6 +159,53 @@ class InitChecksGrilling(InitTest):
     def test_directory_without_skill_md_does_not_count(self):
         (self.box.home / ".agents" / "skills" / "grilling").mkdir(parents=True)
         self.assert_missing()
+
+
+class InitSetsUpOpenspec(InitTest):
+    OPENSPEC_INIT_ARGS = "init --tools opencode --scope project --no-animation --no-copilot-cloud"
+
+    def setUp(self):
+        super().setUp()
+        self.box.add_commands(REQUIRED)
+        self.box.write_config(self.box.project / ".opencode" / "opencode.json", {"plugins": [SUPERPOWERS]})
+        self.box.add_skill(self.box.home / ".agents" / "skills", "grilling")
+        self.log = self.box.home / "openspec.log"
+        # A fake openspec that records its arguments and creates the config like the real one.
+        # Absolute paths: the sandbox PATH holds only the fake commands.
+        self.box.add_command(
+            "openspec", f'echo "$@" >> "{self.log}"\n/bin/mkdir -p openspec && /usr/bin/touch openspec/config.yaml'
+        )
+
+    def calls(self):
+        return self.log.read_text().splitlines() if self.log.exists() else []
+
+    def test_runs_openspec_init_when_not_initialized(self):
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls(), [self.OPENSPEC_INIT_ARGS])
+        self.assertTrue((self.box.project / "openspec" / "config.yaml").is_file())
+        self.assertIn("ok: openspec initialized for opencode", result.stdout)
+
+    def test_skips_openspec_init_when_already_initialized(self):
+        self.box.write_config(self.box.project / "openspec" / "config.yaml", "schema: spec-driven\n")
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls(), [])
+        self.assertIn("ok: openspec already initialized", result.stdout)
+
+    def test_does_not_touch_project_when_a_dependency_is_missing(self):
+        (self.box.bin / "npx").unlink()
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(self.calls(), [])
+        self.assertFalse((self.box.project / "openspec").exists())
+
+    def test_reports_failure_of_openspec_init(self):
+        self.box.add_command("openspec", 'echo "boom" >&2\nexit 3')
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("openspec init --tools opencode", result.stderr)
+        self.assertIn("failed: boom", result.stderr)
 
 
 if __name__ == "__main__":

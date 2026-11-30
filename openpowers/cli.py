@@ -3,6 +3,7 @@
 import argparse
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -59,7 +60,11 @@ def find_skill(name, project, home):
     return None
 
 
-def init(_args):
+OPENSPEC_INIT = ["openspec", "init", "--tools", "opencode", "--scope", "project", "--no-animation", "--no-copilot-cloud"]
+
+
+def check_dependencies(project, home):
+    """Print one line per dependency; return how many are missing."""
     missing = 0
     for name, install in REQUIRED_COMMANDS.items():
         path = shutil.which(name)
@@ -69,7 +74,7 @@ def init(_args):
         else:
             print(f"ok: {name} {path}")
 
-    config = find_superpowers(Path.cwd(), Path.home())
+    config = find_superpowers(project, home)
     if config is None:
         missing += 1
         print(
@@ -80,18 +85,41 @@ def init(_args):
     else:
         print(f"ok: superpowers {config}")
 
-    skill = find_skill("grilling", Path.cwd(), Path.home())
+    skill = find_skill("grilling", project, home)
     if skill is None:
         missing += 1
         print(f"error: grilling skill not found; install it from {GRILLING_SOURCE}", file=sys.stderr)
     else:
         print(f"ok: grilling {skill}")
-    return 1 if missing else 0
+    return missing
+
+
+def init_openspec(project):
+    """Run `openspec init` for opencode unless the project already has OpenSpec. Return success."""
+    if (project / "openspec" / "config.yaml").is_file():
+        print("ok: openspec already initialized")
+        return True
+    result = subprocess.run(
+        OPENSPEC_INIT, cwd=project, stdin=subprocess.DEVNULL, capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        output = (result.stderr or result.stdout).strip()
+        print(f"error: `{' '.join(OPENSPEC_INIT)}` failed: {output}", file=sys.stderr)
+        return False
+    print("ok: openspec initialized for opencode")
+    return True
+
+
+def init(_args):
+    project, home = Path.cwd(), Path.home()
+    if check_dependencies(project, home):
+        return 1
+    return 0 if init_openspec(project) else 1
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="openpowers")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("init", help="check that dependencies are installed")
+    commands.add_parser("init", help="check dependencies and set up OpenSpec for opencode")
     args = parser.parse_args(argv)
     return {"init": init}[args.command](args)
