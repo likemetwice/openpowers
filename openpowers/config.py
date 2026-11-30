@@ -4,9 +4,11 @@ import re
 
 from openpowers import schema
 
+# Checked by openpowers.trace.check.
 TRACES_RULE = (
-    "Every Requirement MUST end with a line `Traces: D<n>[, D<n>...]` "
-    "listing the grill.md decision IDs it implements"
+    "Every Requirement, including REMOVED ones, MUST have exactly one line `Traces: D<n>[, D<n>...]` "
+    "listing the grill.md decision IDs it implements, as the last line before its first scenario "
+    "(for REMOVED: the last line of the block, after Reason and Migration)"
 )
 RULES_BLOCK = f'rules:\n  specs:\n    - "{TRACES_RULE}"\n'
 
