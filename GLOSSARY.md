@@ -2,7 +2,7 @@
 
 The adapter process that composes openspec and superpowers into one development flow without forking either framework.
 
-Flow: init → grill → propose → review → update-change (→ review again until PASS) → plan → apply → verify → archive; explore is optional before grill.
+Flow: init → grill → propose → spec-review → update-change (→ spec-review again until PASS) → plan → apply → verify → archive; explore is optional before grill.
 
 ## Language
 
@@ -15,7 +15,7 @@ A deterministic check after an **openpowers** step that the declared artifacts e
 _Avoid_: validation, smoke test, sanity check
 
 **Grill artifact**:
-`grill.md`, written by the `griller` after interviewing the user and before propose; lists the user's request, decisions, out-of-scope items and constraints.
+`grill.md`, written in the orchestrator's session after the `grilling` skill interviews the user, before propose; lists the user's request, decisions, out-of-scope items and constraints.
 _Avoid_: review notes, feedback, comments
 
 **Decision ID**:
@@ -31,7 +31,7 @@ _Avoid_: coverage report, lint
 _Avoid_: grill report, feedback
 
 **Role**:
-A named agent in `opencode.json` with an assigned model and system prompt: `architector`, `griller`, `spec-reviewer`, `developer` or `code-reviewer`.
+A named agent in `opencode.json` with an assigned model and system prompt: `architector`, `spec-reviewer`, `developer` or `code-reviewer`.
 _Avoid_: subagent, persona, actor
 
 **Step**:
