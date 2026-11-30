@@ -47,5 +47,15 @@ def check(text):
 
 def decision_ids(text):
     """The D<n> IDs declared in `## Decisions`, in file order."""
-    lines = sections(text).get("Decisions", [])
-    return [m.group(1) for line in lines if (m := re.fullmatch(r"- (D\d+): \S.*", line))]
+    return [i for i in ids(text) if i.startswith("D")]
+
+
+def ids(text):
+    """Every D<n>, X<n> and C<n> ID declared in its own section, in file order."""
+    found = sections(text)
+    return [
+        m.group(1)
+        for name, prefix in ID_SECTIONS.items()
+        for line in found.get(name, [])
+        if (m := re.fullmatch(rf"- ({prefix}\d+): \S.*", line))
+    ]

@@ -27,7 +27,7 @@ The deterministic check that every `D<n>` is cited by a Requirement's `Traces:` 
 _Avoid_: coverage report, lint
 
 **Spec review artifact**:
-`review.md`, written by the `spec-reviewer`; holds traceability, findings, a `PASS` | `CHANGES_REQUIRED` verdict and the hashes of the files it reviewed.
+`spec-review.md`, written by the `spec-reviewer`: a `PASS` | `CHANGES_REQUIRED` verdict, findings (defects with an obvious fix) and questions (gaps only the user can close). The hashes of the files it reviewed are kept in the spec-review evidence.
 _Avoid_: grill report, feedback
 
 **Role**:

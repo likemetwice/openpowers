@@ -28,7 +28,7 @@ flowchart LR
 |---|---|---|
 | **grill** | The agent interviews you before any spec exists | `grill.md` with decisions `D1`, `D2`… |
 | **propose** | OpenSpec writes the change, tracing each requirement to a decision | proposal, specs, design |
-| **spec-review** | A script checks coverage, and a fresh subagent checks meaning | `review.md` |
+| **spec-review** | A script checks coverage, and a fresh subagent checks meaning | `spec-review.md` |
 | **update-change** | You accept findings, OpenSpec applies them | updated specs |
 | **plan** | superpowers writes a test-first plan | `plan.md` |
 | **apply** | superpowers builds it task by task, each task reviewed | commits |
