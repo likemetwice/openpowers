@@ -1,0 +1,75 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from openpowers import agents
+from openpowers.schema import TEMPLATES
+
+SUPERPOWERS = "superpowers@git+https://github.com/obra/superpowers.git"
+
+
+class Install(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.project = Path(tmp.name)
+        self.dot_config = self.project / ".opencode" / "opencode.json"
+
+    def write(self, path, data):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(data if isinstance(data, str) else json.dumps(data))
+
+    def installed(self):
+        return json.loads(agents.install(self.project).read_text())
+
+    def test_creates_config_and_prompt(self):
+        data = self.installed()
+        entry = data["agent"]["spec-reviewer"]
+        self.assertEqual(entry["mode"], "subagent")
+        self.assertEqual(entry["prompt"], "{file:./prompts/spec-reviewer.md}")
+        self.assertEqual(entry["permission"]["edit"], {"*": "deny", "**/spec-review.md": "allow"})
+        prompt = self.project / ".opencode" / "prompts" / "spec-reviewer.md"
+        self.assertEqual(prompt.read_text(), (TEMPLATES / "prompts" / "spec-reviewer.md").read_text())
+
+    def test_keeps_plugins_and_the_users_model(self):
+        self.write(self.dot_config, {"plugins": [SUPERPOWERS], "agent": {"spec-reviewer": {"model": "a/strong"}}})
+        data = self.installed()
+        self.assertEqual(data["plugins"], [SUPERPOWERS])
+        self.assertEqual(data["agent"]["spec-reviewer"]["model"], "a/strong")
+        self.assertEqual(data["agent"]["spec-reviewer"]["mode"], "subagent")
+
+    def test_root_config_wins_and_prompt_path_is_relative_to_it(self):
+        self.write(self.project / "opencode.json", {"plugin": [SUPERPOWERS]})
+        data = self.installed()
+        self.assertEqual(data["agent"]["spec-reviewer"]["prompt"], "{file:./.opencode/prompts/spec-reviewer.md}")
+        self.assertFalse(self.dot_config.exists())
+
+    def test_second_run_changes_nothing(self):
+        once = agents.install(self.project).read_text()
+        self.assertEqual(agents.install(self.project).read_text(), once)
+
+    def test_refuses_jsonc(self):
+        self.write(self.project / ".opencode" / "opencode.jsonc", "{ // comment\n}")
+        with self.assertRaisesRegex(agents.AgentsError, "is JSONC"):
+            agents.install(self.project)
+
+    def test_refuses_invalid_json(self):
+        self.write(self.dot_config, "{not json")
+        with self.assertRaisesRegex(agents.AgentsError, "is not valid JSON"):
+            agents.install(self.project)
+
+
+class RolePrompt(unittest.TestCase):
+    """The prompt's example of spec-review.md must pass the script that checks real reports (rule 8)."""
+
+    def test_example_report_passes_the_format_check(self):
+        from openpowers import spec_review
+
+        text = (TEMPLATES / "prompts" / "spec-reviewer.md").read_text()
+        example = text.split("```markdown\n")[1].split("```")[0]
+        self.assertEqual(spec_review.check(example, ["D1"]), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
