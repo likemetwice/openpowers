@@ -53,11 +53,23 @@ class RemoveTopLevel(unittest.TestCase):
             schema.remove_top_level("name: x\n", "apply")
 
 
+class AddGrillArtifact(unittest.TestCase):
+    def test_inserts_grill_before_proposal_and_makes_proposal_require_it(self):
+        text = schema.add_grill_artifact(SCHEMA)
+        self.assertLess(text.index("  - id: grill\n"), text.index("  - id: proposal\n"))
+        proposal = text[text.index("  - id: proposal\n"):text.index("  - id: tasks\n")]
+        self.assertEqual(proposal, "  - id: proposal\n    requires:\n      - grill\n")
+
+    def test_proposal_with_other_requires_raises(self):
+        with self.assertRaisesRegex(schema.SchemaError, "requires: \\[\\]"):
+            schema.add_grill_artifact(SCHEMA.replace("  - id: proposal\n    requires: []", "  - id: proposal\n    requires: [x]"))
+
+
 @unittest.skipUnless(shutil.which("openspec"), "openspec is not installed")
 class GenerateWithRealOpenspec(unittest.TestCase):
     """End to end against the installed openspec: the generated schema must be usable."""
 
-    def test_change_needs_only_proposal_specs_design(self):
+    def test_change_needs_grill_proposal_specs_design(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp)
             path = schema.generate(project)
@@ -71,7 +83,19 @@ class GenerateWithRealOpenspec(unittest.TestCase):
             )
             data = json.loads(status.stdout)
             self.assertEqual(data["schemaName"], "openpowers")
-            self.assertEqual([a["id"] for a in data["artifacts"]], ["proposal", "specs", "design"])
+            self.assertEqual([a["id"] for a in data["artifacts"]], ["grill", "proposal", "specs", "design"])
+
+            proposal = subprocess.run(
+                ["openspec", "instructions", "proposal", "--change", "demo", "--json"],
+                cwd=project, capture_output=True, text=True, check=True,
+            )
+            self.assertEqual([d["id"] for d in json.loads(proposal.stdout)["dependencies"]], ["grill"])
+
+            grill = subprocess.run(
+                ["openspec", "instructions", "grill", "--change", "demo", "--json"],
+                cwd=project, capture_output=True, text=True, check=True,
+            )
+            self.assertEqual(json.loads(grill.stdout)["template"].strip(), (schema.TEMPLATES / "grill.md").read_text().strip())
 
 
 if __name__ == "__main__":

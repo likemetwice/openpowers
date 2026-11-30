@@ -7,6 +7,29 @@ from pathlib import Path
 
 SOURCE = "spec-driven"
 NAME = "openpowers"
+TEMPLATES = Path(__file__).parent / "templates"
+
+# First artifact of the openpowers schema. Its format is checked by openpowers.grill.check.
+GRILL_ARTIFACT = """\
+  - id: grill
+    generates: grill.md
+    description: The user's requirements, agreed in a grilling session before any spec is written
+    template: grill.md
+    instruction: |
+      Record what the user decided in the grilling session. Do not add decisions
+      the user did not make.
+
+      Fill every section of the template:
+      - Request: the user's original request, in their words.
+      - Decisions: one line per decision, `- D<n>: <decision>`, numbered from D1.
+      - Out of scope: one line per excluded item, `- X<n>: <item>`.
+      - Constraints: one line per constraint, `- C<n>: <constraint>`.
+
+      Leave Out of scope or Constraints empty only if there is nothing to list.
+      Never reuse or renumber an ID: specs cite them in `Traces:` lines.
+    requires: []
+
+"""
 
 
 class SchemaError(Exception):
@@ -27,6 +50,20 @@ def remove_top_level(text, key):
     start = _find(lines, rf"{re.escape(key)}:", f"top-level key {key!r}")
     end = _next(lines, start, r"\S")
     return "".join(lines[:start] + lines[end:])
+
+
+def add_grill_artifact(text):
+    """Insert the grill artifact before proposal and make proposal require it."""
+    lines = text.splitlines(keepends=True)
+    start = _find(lines, r"  - id: proposal\s*$", "artifact 'proposal'")
+    end = _next(lines, start, r"  - id: |\S")
+    for i in range(start, end):
+        if lines[i] == "    requires: []\n":
+            lines[i] = "    requires:\n      - grill\n"
+            break
+    else:
+        raise SchemaError(f"`requires: []` of artifact 'proposal' not found in {SOURCE} schema")
+    return "".join(lines[:start]) + GRILL_ARTIFACT + "".join(lines[start:])
 
 
 def _find(lines, pattern, what):
@@ -51,7 +88,10 @@ def _openspec(args, project):
 
 
 def generate(project):
-    """Fork spec-driven into openspec/schemas/openpowers, drop tasks and apply, validate. Return its path."""
+    """Fork spec-driven into openspec/schemas/openpowers, drop tasks and apply, add grill, validate.
+
+    Return the schema directory.
+    """
     fork = _openspec(["schema", "fork", SOURCE, NAME, "--force", "--json"], project)
     if fork.returncode != 0:
         raise SchemaError(f"openspec schema fork failed: {(fork.stderr or fork.stdout).strip()}")
@@ -64,8 +104,10 @@ def generate(project):
     text = schema.read_text()
     text = remove_artifact(text, "tasks")
     text = remove_top_level(text, "apply")
+    text = add_grill_artifact(text)
     schema.write_text(text)
     (path / "templates" / "tasks.md").unlink(missing_ok=True)
+    (path / "templates" / "grill.md").write_text((TEMPLATES / "grill.md").read_text())
 
     check = _openspec(["schema", "validate", NAME, "--json"], project)
     if check.returncode != 0:
