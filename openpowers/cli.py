@@ -4,16 +4,24 @@ import argparse
 import shutil
 import sys
 
-OPENSPEC_INSTALL = "npm install -g @fission-ai/openspec"
+# Executables that must be on PATH, with how to install each one.
+REQUIRED_COMMANDS = {
+    "openspec": "run `npm install -g @fission-ai/openspec`",
+    "npx": "install Node.js from https://nodejs.org",
+    "python3": "install Python 3 from https://www.python.org",
+}
 
 
 def init(_args):
-    path = shutil.which("openspec")
-    if path is None:
-        print(f"error: openspec not found on PATH (install: {OPENSPEC_INSTALL})", file=sys.stderr)
-        return 1
-    print(f"ok: openspec {path}")
-    return 0
+    missing = 0
+    for name, install in REQUIRED_COMMANDS.items():
+        path = shutil.which(name)
+        if path is None:
+            missing += 1
+            print(f"error: {name} not found on PATH; {install}", file=sys.stderr)
+        else:
+            print(f"ok: {name} {path}")
+    return 1 if missing else 0
 
 
 def main(argv=None):
