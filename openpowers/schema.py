@@ -5,6 +5,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from openpowers.trace import TRACES_RULE
+
 SOURCE = "spec-driven"
 NAME = "openpowers"
 TEMPLATES = Path(__file__).parent / "templates"
@@ -66,6 +68,22 @@ def add_grill_artifact(text):
     return "".join(lines[:start]) + GRILL_ARTIFACT + "".join(lines[start:])
 
 
+def add_traces_rule(text):
+    """Append the Traces rule to the specs instruction and make specs depend on grill."""
+    lines = text.splitlines(keepends=True)
+    start = _find(lines, r"  - id: specs\s*$", "artifact 'specs'")
+    end = _next(lines, start, r"  - id: |\S")
+    requires = next((i for i in range(start, end) if lines[i] == "    requires:\n"), None)
+    if requires is None:
+        raise SchemaError(f"`requires:` list of artifact 'specs' not found in {SOURCE} schema")
+    last_item = requires
+    while last_item + 1 < end and lines[last_item + 1].startswith("      - "):
+        last_item += 1
+    lines.insert(last_item + 1, "      - grill\n")
+    lines[requires:requires] = ["\n", "      Traceability:\n", f"      {TRACES_RULE}.\n"]
+    return "".join(lines)
+
+
 def _find(lines, pattern, what):
     for i, line in enumerate(lines):
         if re.match(pattern, line):
@@ -88,7 +106,8 @@ def _openspec(args, project):
 
 
 def generate(project):
-    """Fork spec-driven into openspec/schemas/openpowers, drop tasks and apply, add grill, validate.
+    """Fork spec-driven into openspec/schemas/openpowers: drop tasks and apply, add grill and the
+    Traces rule, then validate.
 
     Return the schema directory.
     """
@@ -105,6 +124,7 @@ def generate(project):
     text = remove_artifact(text, "tasks")
     text = remove_top_level(text, "apply")
     text = add_grill_artifact(text)
+    text = add_traces_rule(text)
     schema.write_text(text)
     (path / "templates" / "tasks.md").unlink(missing_ok=True)
     (path / "templates" / "grill.md").write_text((TEMPLATES / "grill.md").read_text())

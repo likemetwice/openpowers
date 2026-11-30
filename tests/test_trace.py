@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from openpowers import config, schema, trace
+from openpowers import schema, trace
 
 GRILL = """\
 ## Request
@@ -142,8 +142,9 @@ class TraceWithRealOpenspec(unittest.TestCase):
             project = Path(tmp)
             schema.generate(project)
             (project / "openspec" / "config.yaml").write_text("schema: spec-driven\n")
-            config.configure(project)
-            subprocess.run(["openspec", "new", "change", "demo"], cwd=project, capture_output=True, check=True)
+            subprocess.run(
+                ["openspec", "new", "change", "demo", "--schema", "openpowers"], cwd=project, capture_output=True, check=True
+            )
             change = project / "openspec" / "changes" / "demo"
             (change / "grill.md").write_text(GRILL)
             (change / "proposal.md").write_text("## Why\n\nUsers need CSV.\n\n## What Changes\n\n- Add CSV export.\n")

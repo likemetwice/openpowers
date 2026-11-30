@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from openpowers import config, evidence, grill, schema
+from openpowers import evidence, grill, schema
 
 # Executables that must be on PATH, with how to install each one.
 REQUIRED_COMMANDS = {
@@ -120,9 +120,7 @@ def init(_args):
     try:
         path = schema.generate(project)
         print(f"ok: schema {schema.NAME} {path}")
-        path = config.configure(project)
-        print(f"ok: config {path} uses schema {schema.NAME} and the traces rule")
-    except (schema.SchemaError, config.ConfigError) as error:
+    except schema.SchemaError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     return 0
@@ -138,18 +136,66 @@ def report_gate(project, change, step, problems, files):
     return 1 if problems else 0
 
 
-def grill_step(args):
-    project = Path.cwd()
-    change_dir = project / "openspec" / "changes" / args.change
+def project_problems(project):
+    """Problems that mean `openpowers init` has not been run (or was undone)."""
+    config_file = project / "openspec" / "config.yaml"
+    if not config_file.is_file():
+        return [f"{config_file.relative_to(project)} not found; run `openpowers init`"]
+    if not (project / "openspec" / "schemas" / schema.NAME / "schema.yaml").is_file():
+        return [f"schema {schema.NAME} not found; run `openpowers init`"]
+    return []
+
+
+def change_schema(change_dir):
+    """The schema a change was created with, from its .openspec.yaml."""
+    meta = change_dir / ".openspec.yaml"
+    match = meta.is_file() and re.search(r"^schema:\s*(\S+)", meta.read_text(), re.MULTILINE)
+    return match.group(1) if match else None
+
+
+def grill_pre(project, change, change_dir):
+    """Make sure the project is initialized and the change exists on the openpowers schema."""
+    problems = project_problems(project)
+    if not problems and change_dir.is_dir():
+        used = change_schema(change_dir)
+        if used != schema.NAME:
+            problems = [f"change {change!r} uses schema {used!r}, not {schema.NAME!r}; start a new change"]
+    if not problems and not change_dir.is_dir():
+        created = subprocess.run(
+            ["openspec", "new", "change", change, "--schema", schema.NAME],
+            cwd=project, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+        )
+        if created.returncode != 0:
+            problems = [f"openspec new change failed: {(created.stderr or created.stdout).strip()}"]
+        else:
+            print(f"ok: created change {change}")
+    for problem in problems:
+        print(f"error: {problem}", file=sys.stderr)
+    if problems:
+        print("grill --pre failed")
+        return 1
+    print(f"grill --pre passed; write {(change_dir / 'grill.md').relative_to(project)} "
+          f"(template: `openspec instructions grill --change {change} --json`)")
+    return 0
+
+
+def grill_post(project, change, change_dir):
     if not change_dir.is_dir():
-        print(f"error: change {args.change!r} not found at {change_dir}", file=sys.stderr)
+        print(f"error: change {change!r} not found at {change_dir}", file=sys.stderr)
         return 1
     grill_file = change_dir / "grill.md"
     if grill_file.is_file():
         problems = [f"grill.md: {p}" for p in grill.check(grill_file.read_text())]
     else:
         problems = [f"{grill_file.relative_to(project)} not found"]
-    return report_gate(project, args.change, "grill", problems, [grill_file])
+    return report_gate(project, change, "grill", problems, [grill_file])
+
+
+def grill_step(args):
+    project = Path.cwd()
+    change_dir = project / "openspec" / "changes" / args.change
+    run = grill_pre if args.pre else grill_post
+    return run(project, args.change, change_dir)
 
 
 def change_name(value):
@@ -164,6 +210,8 @@ def main(argv=None):
     commands.add_parser("init", help="check dependencies and set up OpenSpec for opencode")
     step = commands.add_parser("grill", help="gate for the grill step")
     step.add_argument("--change", required=True, type=change_name, help="openspec change name")
-    step.add_argument("--post", action="store_true", required=True, help="check grill.md and record evidence")
+    when = step.add_mutually_exclusive_group(required=True)
+    when.add_argument("--pre", action="store_true", help="check the project and create the change")
+    when.add_argument("--post", action="store_true", help="check grill.md and record evidence")
     args = parser.parse_args(argv)
     return {"init": init, "grill": grill_step}[args.command](args)

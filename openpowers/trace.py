@@ -1,6 +1,7 @@
 """Traceability check: every Requirement cites grill.md decisions, and every decision is cited.
 
-This is the deterministic evidence for the `Traces:` rule in openspec/config.yaml (see config.TRACES_RULE).
+This is the deterministic evidence for TRACES_RULE, which the openpowers schema gives the agent
+in the `specs` artifact instruction.
 """
 
 import re
@@ -8,6 +9,11 @@ from dataclasses import dataclass, field
 
 from openpowers import grill
 
+TRACES_RULE = (
+    "Every Requirement, including REMOVED ones, MUST have exactly one line `Traces: D<n>[, D<n>...]` "
+    "listing the grill.md decision IDs it implements, as the last line before its first scenario "
+    "(for REMOVED: the last line of the block, after Reason and Migration)"
+)
 TRACES = re.compile(r"Traces: (D\d+(?:, D\d+)*)")
 # Delta sections whose `### Requirement:` blocks must be traced. RENAMED lists FROM/TO pairs, not blocks.
 TRACED_SECTIONS = {"ADDED", "MODIFIED", "REMOVED"}

@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from openpowers import schema
+from openpowers.trace import TRACES_RULE
 
 SCHEMA = """\
 name: spec-driven
@@ -65,6 +66,19 @@ class AddGrillArtifact(unittest.TestCase):
             schema.add_grill_artifact(SCHEMA.replace("  - id: proposal\n    requires: []", "  - id: proposal\n    requires: [x]"))
 
 
+class AddTracesRule(unittest.TestCase):
+    SPECS = "artifacts:\n  - id: specs\n    instruction: |\n      Write specs.\n    requires:\n      - proposal\n  - id: design\n"
+
+    def test_appends_rule_to_instruction_and_requires_grill(self):
+        text = schema.add_traces_rule(self.SPECS)
+        self.assertIn(f"      Write specs.\n\n      Traceability:\n      {TRACES_RULE}.\n    requires:\n", text)
+        self.assertIn("    requires:\n      - proposal\n      - grill\n  - id: design\n", text)
+
+    def test_specs_without_requires_raises(self):
+        with self.assertRaisesRegex(schema.SchemaError, "`requires:` list of artifact 'specs'"):
+            schema.add_traces_rule("artifacts:\n  - id: specs\n    requires: []\n")
+
+
 @unittest.skipUnless(shutil.which("openspec"), "openspec is not installed")
 class GenerateWithRealOpenspec(unittest.TestCase):
     """End to end against the installed openspec: the generated schema must be usable."""
@@ -75,8 +89,10 @@ class GenerateWithRealOpenspec(unittest.TestCase):
             path = schema.generate(project)
             self.assertFalse((path / "templates" / "tasks.md").exists())
 
-            (project / "openspec" / "config.yaml").write_text("schema: openpowers\n")
-            subprocess.run(["openspec", "new", "change", "demo"], cwd=project, capture_output=True, check=True)
+            (project / "openspec" / "config.yaml").write_text("schema: spec-driven\n")
+            subprocess.run(
+                ["openspec", "new", "change", "demo", "--schema", "openpowers"], cwd=project, capture_output=True, check=True
+            )
             status = subprocess.run(
                 ["openspec", "status", "--change", "demo", "--json"],
                 cwd=project, capture_output=True, text=True, check=True,
@@ -96,6 +112,27 @@ class GenerateWithRealOpenspec(unittest.TestCase):
                 cwd=project, capture_output=True, text=True, check=True,
             )
             self.assertEqual(json.loads(grill.stdout)["template"].strip(), (schema.TEMPLATES / "grill.md").read_text().strip())
+
+            specs = json.loads(self.instructions(project, "specs", "demo"))
+            self.assertIn(TRACES_RULE, specs["instruction"])
+            self.assertEqual([d["id"] for d in specs["dependencies"]], ["proposal", "grill"])
+
+    def test_spec_driven_changes_are_untouched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            schema.generate(project)
+            (project / "openspec" / "config.yaml").write_text("schema: spec-driven\n")
+            subprocess.run(["openspec", "new", "change", "plain"], cwd=project, capture_output=True, check=True)
+            specs = json.loads(self.instructions(project, "specs", "plain"))
+            self.assertEqual(specs["schemaName"], "spec-driven")
+            self.assertNotIn("Traces:", specs["instruction"])
+            self.assertEqual(specs.get("rules") or [], [])
+
+    def instructions(self, project, artifact, change):
+        return subprocess.run(
+            ["openspec", "instructions", artifact, "--change", change, "--json"],
+            cwd=project, capture_output=True, text=True, check=True,
+        ).stdout
 
 
 if __name__ == "__main__":

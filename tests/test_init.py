@@ -17,6 +17,11 @@ artifacts:
   - id: proposal
     generates: proposal.md
     requires: []
+  - id: specs
+    instruction: |
+      Write specs.
+    requires:
+      - proposal
   - id: tasks
     generates: tasks.md
     requires:
@@ -265,19 +270,12 @@ class InitGeneratesSchema(InitTest):
         self.assertIn("schema fork spec-driven openpowers --force --json", calls)
         self.assertEqual(calls[-1], "schema validate openpowers --json")
 
-    def test_points_config_at_openpowers_schema(self):
+    def test_adds_traces_rule_to_specs_and_leaves_config_alone(self):
+        config = self.box.write_config(self.box.project / "openspec" / "config.yaml", "schema: spec-driven\n")
         result = self.box.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
-        text = (self.box.project / "openspec" / "config.yaml").read_text()
-        self.assertTrue(text.startswith("schema: openpowers\n"))
-        self.assertIn("Traces: D<n>", text)
-        self.assertIn("uses schema openpowers and the traces rule", result.stdout)
-
-    def test_existing_rules_stop_init_with_instructions(self):
-        self.box.write_config(self.box.project / "openspec" / "config.yaml", "rules:\n  proposal:\n    - x\n")
-        result = self.box.run_init()
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("already has its own `rules:`", result.stderr)
+        self.assertIn("Traces: D<n>", (self.schema_dir / "schema.yaml").read_text())
+        self.assertEqual(config.read_text(), "schema: spec-driven\n")
 
     def test_fails_when_validate_rejects_schema(self):
         # Same fake, but `schema validate` reports an invalid schema.
