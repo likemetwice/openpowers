@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from openpowers import schema
+from openpowers import config, schema
 
 # Executables that must be on PATH, with how to install each one.
 REQUIRED_COMMANDS = {
@@ -76,8 +76,8 @@ def check_dependencies(project, home):
         else:
             print(f"ok: {name} {path}")
 
-    config = find_superpowers(project, home)
-    if config is None:
+    plugin_config = find_superpowers(project, home)
+    if plugin_config is None:
         missing += 1
         print(
             f'error: superpowers plugin not configured; add "{SUPERPOWERS_SPEC}" '
@@ -85,7 +85,7 @@ def check_dependencies(project, home):
             file=sys.stderr,
         )
     else:
-        print(f"ok: superpowers {config}")
+        print(f"ok: superpowers {plugin_config}")
 
     skill = find_skill("grilling", project, home)
     if skill is None:
@@ -118,10 +118,12 @@ def init(_args):
         return 1
     try:
         path = schema.generate(project)
-    except schema.SchemaError as error:
+        print(f"ok: schema {schema.NAME} {path}")
+        path = config.configure(project)
+        print(f"ok: config {path} uses schema {schema.NAME} and the traces rule")
+    except (schema.SchemaError, config.ConfigError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-    print(f"ok: schema {schema.NAME} {path}")
     return 0
 
 
