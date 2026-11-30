@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from openpowers import schema
+
 # Executables that must be on PATH, with how to install each one.
 REQUIRED_COMMANDS = {
     "openspec": "run `npm install -g @fission-ai/openspec`",
@@ -112,9 +114,15 @@ def init_openspec(project):
 
 def init(_args):
     project, home = Path.cwd(), Path.home()
-    if check_dependencies(project, home):
+    if check_dependencies(project, home) or not init_openspec(project):
         return 1
-    return 0 if init_openspec(project) else 1
+    try:
+        path = schema.generate(project)
+    except schema.SchemaError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    print(f"ok: schema {schema.NAME} {path}")
+    return 0
 
 
 def main(argv=None):

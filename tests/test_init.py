@@ -10,6 +10,36 @@ BIN = Path(__file__).resolve().parent.parent / "bin" / "openpowers"
 REQUIRED = ["openspec", "npx", "python3"]
 SUPERPOWERS = "superpowers@git+https://github.com/obra/superpowers.git"
 
+# A trimmed spec-driven schema: enough structure for the generator to edit.
+SPEC_DRIVEN = """\
+name: spec-driven
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    requires: []
+  - id: tasks
+    generates: tasks.md
+    requires:
+      - proposal
+
+apply:
+  requires: [tasks]
+  tracks: tasks.md
+"""
+
+# Fake openspec: logs every call; `init`, `schema fork` and `schema validate` act like the real ones.
+# Absolute paths: the sandbox PATH holds only the fake commands.
+FAKE_OPENSPEC = """\
+echo "$@" >> "{log}"
+case "$1 $2" in
+  "init "*) /bin/mkdir -p openspec && /usr/bin/touch openspec/config.yaml ;;
+  "schema fork")
+    d="$PWD/openspec/schemas/$4"
+    /bin/mkdir -p "$d/templates" && /bin/cp "{fixture}" "$d/schema.yaml" && /usr/bin/touch "$d/templates/tasks.md"
+    echo "{{\\"destinationPath\\": \\"$d\\"}}" ;;
+esac
+"""
+
 
 class Sandbox:
     """A throwaway PATH, project directory and HOME for one init run."""
@@ -21,10 +51,22 @@ class Sandbox:
         self.home = root / "home"
         for d in (self.bin, self.project, self.home):
             d.mkdir()
+        self.openspec_log = self.home / "openspec.log"
 
     def add_commands(self, names):
         for name in names:
-            self.add_command(name, "")
+            if name == "openspec":
+                self.add_fake_openspec()
+            else:
+                self.add_command(name, "")
+
+    def add_fake_openspec(self):
+        fixture = self.home / "spec-driven.yaml"
+        fixture.write_text(SPEC_DRIVEN)
+        self.add_command("openspec", FAKE_OPENSPEC.format(log=self.openspec_log, fixture=fixture))
+
+    def openspec_calls(self):
+        return self.openspec_log.read_text().splitlines() if self.openspec_log.exists() else []
 
     def add_command(self, name, body):
         fake = self.bin / name
@@ -169,20 +211,14 @@ class InitSetsUpOpenspec(InitTest):
         self.box.add_commands(REQUIRED)
         self.box.write_config(self.box.project / ".opencode" / "opencode.json", {"plugins": [SUPERPOWERS]})
         self.box.add_skill(self.box.home / ".agents" / "skills", "grilling")
-        self.log = self.box.home / "openspec.log"
-        # A fake openspec that records its arguments and creates the config like the real one.
-        # Absolute paths: the sandbox PATH holds only the fake commands.
-        self.box.add_command(
-            "openspec", f'echo "$@" >> "{self.log}"\n/bin/mkdir -p openspec && /usr/bin/touch openspec/config.yaml'
-        )
 
-    def calls(self):
-        return self.log.read_text().splitlines() if self.log.exists() else []
+    def init_calls(self):
+        return [c for c in self.box.openspec_calls() if c.startswith("init")]
 
     def test_runs_openspec_init_when_not_initialized(self):
         result = self.box.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.calls(), [self.OPENSPEC_INIT_ARGS])
+        self.assertEqual(self.init_calls(), [self.OPENSPEC_INIT_ARGS])
         self.assertTrue((self.box.project / "openspec" / "config.yaml").is_file())
         self.assertIn("ok: openspec initialized for opencode", result.stdout)
 
@@ -190,14 +226,14 @@ class InitSetsUpOpenspec(InitTest):
         self.box.write_config(self.box.project / "openspec" / "config.yaml", "schema: spec-driven\n")
         result = self.box.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.init_calls(), [])
         self.assertIn("ok: openspec already initialized", result.stdout)
 
     def test_does_not_touch_project_when_a_dependency_is_missing(self):
         (self.box.bin / "npx").unlink()
         result = self.box.run_init()
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.box.openspec_calls(), [])
         self.assertFalse((self.box.project / "openspec").exists())
 
     def test_reports_failure_of_openspec_init(self):
@@ -206,6 +242,36 @@ class InitSetsUpOpenspec(InitTest):
         self.assertEqual(result.returncode, 1)
         self.assertIn("openspec init --tools opencode", result.stderr)
         self.assertIn("failed: boom", result.stderr)
+
+
+class InitGeneratesSchema(InitTest):
+    def setUp(self):
+        super().setUp()
+        self.box.add_commands(REQUIRED)
+        self.box.write_config(self.box.project / ".opencode" / "opencode.json", {"plugins": [SUPERPOWERS]})
+        self.box.add_skill(self.box.home / ".agents" / "skills", "grilling")
+        self.schema_dir = self.box.project / "openspec" / "schemas" / "openpowers"
+
+    def test_forks_strips_tasks_and_apply_then_validates(self):
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"ok: schema openpowers {self.schema_dir}", result.stdout)
+        text = (self.schema_dir / "schema.yaml").read_text()
+        self.assertIn("- id: proposal", text)
+        self.assertNotIn("- id: tasks", text)
+        self.assertNotIn("apply:", text)
+        self.assertFalse((self.schema_dir / "templates" / "tasks.md").exists())
+        calls = self.box.openspec_calls()
+        self.assertIn("schema fork spec-driven openpowers --force --json", calls)
+        self.assertEqual(calls[-1], "schema validate openpowers --json")
+
+    def test_fails_when_validate_rejects_schema(self):
+        # Same fake, but `schema validate` reports an invalid schema.
+        fake = self.box.bin / "openspec"
+        fake.write_text(fake.read_text() + 'if [ "$2" = validate ]; then echo \'{"valid": false}\'; exit 1; fi\n')
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('error: generated schema is invalid: {"valid": false}', result.stderr)
 
 
 if __name__ == "__main__":
