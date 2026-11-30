@@ -1,8 +1,10 @@
 """openpowers command line."""
 
 import argparse
+import json
 import shutil
 import sys
+from pathlib import Path
 
 # Executables that must be on PATH, with how to install each one.
 REQUIRED_COMMANDS = {
@@ -10,6 +12,33 @@ REQUIRED_COMMANDS = {
     "npx": "install Node.js from https://nodejs.org",
     "python3": "install Python 3 from https://www.python.org",
 }
+
+SUPERPOWERS_SPEC = "superpowers@git+https://github.com/obra/superpowers.git"
+
+
+def opencode_configs(project, home):
+    """opencode config files that may declare plugins: project first, then global."""
+    return [
+        project / "opencode.json",
+        project / ".opencode" / "opencode.json",
+        home / ".config" / "opencode" / "opencode.json",
+    ]
+
+
+def find_superpowers(project, home):
+    """Return the config file that enables the superpowers plugin, or None."""
+    for config in opencode_configs(project, home):
+        try:
+            data = json.loads(config.read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        # OpenCode V2 reads "plugins", V1 reads "plugin".
+        plugins = [p for key in ("plugins", "plugin") if isinstance(data.get(key), list) for p in data[key]]
+        if any(isinstance(p, str) and p.startswith("superpowers") for p in plugins):
+            return config
+    return None
 
 
 def init(_args):
@@ -21,6 +50,17 @@ def init(_args):
             print(f"error: {name} not found on PATH; {install}", file=sys.stderr)
         else:
             print(f"ok: {name} {path}")
+
+    config = find_superpowers(Path.cwd(), Path.home())
+    if config is None:
+        missing += 1
+        print(
+            f'error: superpowers plugin not configured; add "{SUPERPOWERS_SPEC}" '
+            'to "plugins" in .opencode/opencode.json',
+            file=sys.stderr,
+        )
+    else:
+        print(f"ok: superpowers {config}")
     return 1 if missing else 0
 
 

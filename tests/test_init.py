@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -7,43 +8,109 @@ from pathlib import Path
 
 BIN = Path(__file__).resolve().parent.parent / "bin" / "openpowers"
 REQUIRED = ["openspec", "npx", "python3"]
+SUPERPOWERS = "superpowers@git+https://github.com/obra/superpowers.git"
 
 
-def run_init(bindir):
-    env = {**os.environ, "PATH": str(bindir)}
-    return subprocess.run([sys.executable, BIN, "init"], env=env, capture_output=True, text=True)
+class Sandbox:
+    """A throwaway PATH, project directory and HOME for one init run."""
+
+    def __init__(self, root):
+        root = Path(root).resolve()  # macOS: /var is a symlink to /private/var, and cwd is reported resolved
+        self.bin = root / "bin"
+        self.project = root / "project"
+        self.home = root / "home"
+        for d in (self.bin, self.project, self.home):
+            d.mkdir()
+
+    def add_commands(self, names):
+        for name in names:
+            fake = self.bin / name
+            fake.write_text("#!/bin/sh\n")
+            fake.chmod(0o755)
+
+    def write_config(self, path, data):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(data if isinstance(data, str) else json.dumps(data))
+        return path
+
+    def run_init(self):
+        env = {**os.environ, "PATH": str(self.bin), "HOME": str(self.home)}
+        return subprocess.run(
+            [sys.executable, BIN, "init"], cwd=self.project, env=env, capture_output=True, text=True
+        )
 
 
-def fake_commands(bindir, names):
-    for name in names:
-        fake = Path(bindir) / name
-        fake.write_text("#!/bin/sh\n")
-        fake.chmod(0o755)
+class InitTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.box = Sandbox(tmp.name)
 
 
-class InitChecksCommands(unittest.TestCase):
+class InitChecksCommands(InitTest):
+    def setUp(self):
+        super().setUp()
+        self.box.write_config(self.box.project / ".opencode" / "opencode.json", {"plugins": [SUPERPOWERS]})
+
     def test_passes_when_all_commands_on_path(self):
-        with tempfile.TemporaryDirectory() as bindir:
-            fake_commands(bindir, REQUIRED)
-            result = run_init(bindir)
-        self.assertEqual(result.returncode, 0)
+        self.box.add_commands(REQUIRED)
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
         for name in REQUIRED:
-            self.assertIn(f"ok: {name} {Path(bindir) / name}", result.stdout)
+            self.assertIn(f"ok: {name} {self.box.bin / name}", result.stdout)
 
     def test_reports_every_missing_command(self):
-        with tempfile.TemporaryDirectory() as bindir:
-            result = run_init(bindir)
+        result = self.box.run_init()
         self.assertEqual(result.returncode, 1)
         for name in REQUIRED:
             self.assertIn(f"error: {name} not found", result.stderr)
 
     def test_fails_when_one_command_missing(self):
-        with tempfile.TemporaryDirectory() as bindir:
-            fake_commands(bindir, ["openspec", "python3"])
-            result = run_init(bindir)
+        self.box.add_commands(["openspec", "python3"])
+        result = self.box.run_init()
         self.assertEqual(result.returncode, 1)
         self.assertIn("error: npx not found", result.stderr)
         self.assertIn("ok: openspec", result.stdout)
+
+
+class InitChecksSuperpowers(InitTest):
+    def setUp(self):
+        super().setUp()
+        self.box.add_commands(REQUIRED)
+
+    def assert_found_in(self, config):
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"ok: superpowers {config}", result.stdout)
+
+    def assert_missing(self):
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("error: superpowers plugin not configured", result.stderr)
+
+    def test_v2_plugins_key_in_project_dot_opencode(self):
+        self.assert_found_in(
+            self.box.write_config(self.box.project / ".opencode" / "opencode.json", {"plugins": [SUPERPOWERS]})
+        )
+
+    def test_v1_plugin_key_in_project_root(self):
+        self.assert_found_in(self.box.write_config(self.box.project / "opencode.json", {"plugin": [SUPERPOWERS]}))
+
+    def test_global_config(self):
+        self.assert_found_in(
+            self.box.write_config(self.box.home / ".config" / "opencode" / "opencode.json", {"plugins": [SUPERPOWERS]})
+        )
+
+    def test_missing_when_no_config(self):
+        self.assert_missing()
+
+    def test_missing_when_other_plugins_only(self):
+        self.box.write_config(self.box.project / "opencode.json", {"plugins": ["some-other-plugin"]})
+        self.assert_missing()
+
+    def test_invalid_json_is_skipped(self):
+        self.box.write_config(self.box.project / "opencode.json", "{not json")
+        self.assert_missing()
 
 
 if __name__ == "__main__":
