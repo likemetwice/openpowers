@@ -2,12 +2,13 @@
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from openpowers import config, schema
+from openpowers import config, evidence, grill, schema
 
 # Executables that must be on PATH, with how to install each one.
 REQUIRED_COMMANDS = {
@@ -127,9 +128,42 @@ def init(_args):
     return 0
 
 
+def report_gate(project, change, step, problems, files):
+    """Write the evidence record and print the gate result. Return the exit code."""
+    record = evidence.write(project, change, step, problems, files)
+    for problem in problems:
+        print(f"error: {problem}", file=sys.stderr)
+    status = "failed" if problems else "passed"
+    print(f"{step} --post {status}; evidence {record}")
+    return 1 if problems else 0
+
+
+def grill_step(args):
+    project = Path.cwd()
+    change_dir = project / "openspec" / "changes" / args.change
+    if not change_dir.is_dir():
+        print(f"error: change {args.change!r} not found at {change_dir}", file=sys.stderr)
+        return 1
+    grill_file = change_dir / "grill.md"
+    if grill_file.is_file():
+        problems = [f"grill.md: {p}" for p in grill.check(grill_file.read_text())]
+    else:
+        problems = [f"{grill_file.relative_to(project)} not found"]
+    return report_gate(project, args.change, "grill", problems, [grill_file])
+
+
+def change_name(value):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", value):
+        raise argparse.ArgumentTypeError("use kebab-case, like add-csv-export")
+    return value
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="openpowers")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init", help="check dependencies and set up OpenSpec for opencode")
+    step = commands.add_parser("grill", help="gate for the grill step")
+    step.add_argument("--change", required=True, type=change_name, help="openspec change name")
+    step.add_argument("--post", action="store_true", required=True, help="check grill.md and record evidence")
     args = parser.parse_args(argv)
-    return {"init": init}[args.command](args)
+    return {"init": init, "grill": grill_step}[args.command](args)

@@ -1,0 +1,29 @@
+"""Evidence records: what a step's gate checked, and whether it passed (ADR-0007)."""
+
+import hashlib
+import json
+from datetime import datetime, timezone
+
+
+def path(project, change, step):
+    return project / ".openpowers" / "evidence" / change / f"{step}.json"
+
+
+def write(project, change, step, problems, files):
+    """Record a gate result, with the sha256 of every file it checked. Return the record's path."""
+    record = {
+        "step": step,
+        "change": change,
+        "pass": not problems,
+        "problems": problems,
+        "files": {
+            str(f.relative_to(project)): hashlib.sha256(f.read_bytes()).hexdigest()
+            for f in files
+            if f.is_file()
+        },
+        "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    target = path(project, change, step)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(record, indent=2) + "\n")
+    return target
