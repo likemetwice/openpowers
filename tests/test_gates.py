@@ -9,6 +9,7 @@ from pathlib import Path
 
 from openpowers import schema
 from tests.test_grill import VALID
+from tests.test_spec_review import CHANGES, PASS
 from tests.test_trace import GRILL, SPEC
 
 BIN = Path(__file__).resolve().parent.parent / "bin" / "openpowers"
@@ -171,6 +172,60 @@ class Arguments(GateTest):
 
     def test_pre_and_post_together_are_rejected(self):
         self.assertEqual(self.gate("grill", "--pre", "--post").returncode, 2)
+
+
+class SpecReviewPost(GateTest):
+    def setUp(self):
+        super().setUp()
+        self.make_change()
+        (self.change / "grill.md").write_text(VALID)
+        (self.change / "specs" / "export").mkdir(parents=True)
+        (self.change / "specs" / "export" / "spec.md").write_text("## ADDED Requirements\n")
+
+    def post(self, report):
+        if report is not None:
+            (self.change / "spec-review.md").write_text(report)
+        return self.gate("spec-review", "--post")
+
+    def test_pass_points_to_plan_and_records_hashes(self):
+        result = self.post(PASS)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"verdict: PASS\nnext: openpowers plan --change {CHANGE} --pre", result.stdout)
+        record = self.evidence("spec-review")
+        self.assertEqual((record["pass"], record["verdict"]), (True, "PASS"))
+        self.assertEqual(
+            sorted(record["files"]),
+            [f"openspec/changes/{CHANGE}/{n}" for n in ("grill.md", "spec-review.md", "specs/export/spec.md")],
+        )
+
+    def test_changes_required_is_a_passing_gate_that_points_to_update_change(self):
+        result = self.post(CHANGES)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"verdict: CHANGES_REQUIRED\nnext: openpowers update-change --change {CHANGE} --pre", result.stdout)
+        self.assertEqual(self.evidence("spec-review")["verdict"], "CHANGES_REQUIRED")
+
+    def test_bad_format_fails(self):
+        result = self.post(PASS.replace("PASS", "LGTM"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("error: spec-review.md: `## Verdict` must be one line", result.stderr)
+        record = self.evidence("spec-review")
+        self.assertEqual((record["pass"], record["verdict"]), (False, None))
+
+    def test_finding_must_point_at_a_grill_id(self):
+        result = self.post(CHANGES.replace("[D1]", "[D9]"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("F1 points at D9, which is not in grill.md", result.stderr)
+
+    def test_missing_report_fails(self):
+        result = self.post(None)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"openspec/changes/{CHANGE}/spec-review.md not found", result.stderr)
+
+    def test_broken_grill_fails(self):
+        (self.change / "grill.md").write_text(VALID.replace("- D1:", "- D2:"))
+        result = self.post(PASS)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("duplicate ID D2", result.stderr)
 
 
 PROPOSAL = "## Why\n\nUsers need CSV.\n\n## What Changes\n\n- Add CSV export.\n"

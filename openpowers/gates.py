@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from openpowers import evidence, grill, schema, superpowers, trace
+from openpowers import evidence, grill, schema, spec_review, superpowers, trace
 
 
 def change_dir(project, change):
@@ -215,10 +215,35 @@ def spec_review_pre(project, change):
     return code
 
 
+def spec_review_post(project, change):
+    """spec-review.md has the right format; record it with the hashes of the files it reviewed."""
+    problems = change_problems(project, change)
+    if problems:
+        return finish("spec-review", "post", problems)
+    directory = change_dir(project, change)
+    report = directory / "spec-review.md"
+    problems = grill_problems(project, change)[0]
+    if not report.is_file():
+        problems.append(f"{report.relative_to(project)} not found")
+    elif not problems:
+        grill_ids = grill.ids((directory / "grill.md").read_text())
+        problems = [f"spec-review.md: {p}" for p in spec_review.check(report.read_text(), grill_ids)]
+    verdict = spec_review.verdict(report.read_text()) if report.is_file() and not problems else None
+    files = [directory / name for name in ("grill.md", "proposal.md", "design.md")]
+    files += sorted((directory / "specs").glob("**/spec.md")) + [report]
+    record = evidence.write(project, change, "spec-review", problems, files, verdict=verdict)
+    code = finish("spec-review", "post", problems, record)
+    if code == 0:
+        step = "plan" if verdict == "PASS" else "update-change"
+        print(f"verdict: {verdict}\nnext: openpowers {step} --change {change} --pre")
+    return code
+
+
 GATES = {
     ("grill", "pre"): grill_pre,
     ("grill", "post"): grill_post,
     ("propose", "pre"): propose_pre,
     ("propose", "post"): propose_post,
     ("spec-review", "pre"): spec_review_pre,
+    ("spec-review", "post"): spec_review_post,
 }

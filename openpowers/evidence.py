@@ -9,7 +9,7 @@ def path(project, change, step):
     return project / ".openpowers" / "evidence" / change / f"{step}.json"
 
 
-def write(project, change, step, problems, files):
+def write(project, change, step, problems, files, **extra):
     """Record a gate result, with the sha256 of every file it checked. Return the record's path."""
     record = {
         "step": step,
@@ -22,6 +22,7 @@ def write(project, change, step, problems, files):
             if f.is_file()
         },
         "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        **extra,
     }
     target = path(project, change, step)
     target.parent.mkdir(parents=True, exist_ok=True)
