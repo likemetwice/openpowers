@@ -8,8 +8,10 @@ argues from them.
 
 1. Run `openpowers plan --change <change> --pre`. If it fails, show the user its errors and stop.
 2. Use the superpowers `writing-plans` skill. The spec is the change in `openspec/changes/<change>/`:
-   proposal.md, specs and design.md, with grill.md as the user's decisions. Two additions:
+   proposal.md, specs and design.md, with grill.md as the user's decisions. Three additions:
    - Save the plan to `openspec/changes/<change>/plan.md`, and point its `**Spec:**` line there.
+   - Add one line under it, `**Test command:** <command>`: the single command that runs the
+     project's whole test suite from the project root.
    - Give every task exactly one line `**Requirements:** <name>; <name>`, listing the
      `### Requirement:` names from the specs that the task implements. Every Requirement must be
      in at least one task.

@@ -11,6 +11,7 @@ PLAN = """\
 **Goal:** Export todos as CSV.
 
 **Spec:** openspec/changes/add-csv-export/
+**Test command:** `python3 -m unittest`
 
 ---
 
@@ -49,6 +50,17 @@ class Check(unittest.TestCase):
 
     def test_no_tasks(self):
         self.assertIn("no `### Task <n>` headings", plan.check("**Spec:** openspec/changes/add-csv-export\n", CHANGE, NAMES))
+
+    def test_missing_test_command(self):
+        problems = plan.check(PLAN.replace("**Test command:** `python3 -m unittest`\n", ""), CHANGE, NAMES)
+        self.assertEqual(problems, ["no `**Test command:** <command>` line"])
+
+    def test_empty_test_command(self):
+        problems = plan.check(PLAN.replace("`python3 -m unittest`", "``"), CHANGE, NAMES)
+        self.assertEqual(problems, ["no `**Test command:** <command>` line"])
+
+    def test_test_command_drops_backticks(self):
+        self.assertEqual(plan.test_command(PLAN), "python3 -m unittest")
 
     def test_task_without_requirements_line(self):
         problems = plan.check(PLAN.replace("**Requirements:** Export to CSV\n", ""), CHANGE, NAMES)

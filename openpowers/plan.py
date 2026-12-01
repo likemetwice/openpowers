@@ -1,13 +1,15 @@
 """Deterministic format check for plan.md, the superpowers writing-plans output (ADR-0010).
 
 writing-plans already gives each task a `### Task <id>` heading and the plan a `**Spec:**` line.
-openpowers adds one instruction: every task names the Requirements it implements, so that every
-Requirement of the change reaches a task. This module is the evidence for that instruction.
+openpowers adds two instructions: the plan names the command that runs the project's tests, and
+every task names the Requirements it implements, so that every Requirement reaches a task.
+This module is the evidence for both.
 """
 
 import re
 
 REQUIREMENTS = "**Requirements:**"
+TEST_COMMAND = "**Test command:**"
 # The heading superpowers' task-brief script splits on: "Task" and an ID holding a digit.
 TASK = re.compile(r"#{2,4}\s+Task\s+([A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*)")
 
@@ -42,6 +44,9 @@ def check(text, change_path, requirement_names):
     elif change_path not in spec[0]:
         problems.append(f"`**Spec:**` must point at {change_path}, got {spec[0]!r}")
 
+    if test_command(text) is None:
+        problems.append(f"no `{TEST_COMMAND} <command>` line")
+
     found = tasks(text)
     if not found:
         problems.append("no `### Task <n>` headings")
@@ -62,3 +67,12 @@ def check(text, change_path, requirement_names):
 
     problems += [f"requirement {n!r} is not implemented by any task" for n in requirement_names if n not in covered]
     return problems
+
+
+def test_command(text):
+    """The command after `**Test command:**`, without surrounding backticks, or None."""
+    for line in text.splitlines():
+        if line.startswith(TEST_COMMAND):
+            command = line[len(TEST_COMMAND):].strip().strip("`").strip()
+            return command or None
+    return None
