@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from openpowers import evidence, grill, schema, spec_review, superpowers, trace
+from openpowers import evidence, grill, plan, schema, spec_review, superpowers, trace
 
 
 def change_dir(project, change):
@@ -324,6 +324,27 @@ def plan_pre(project, change):
     return code
 
 
+def plan_post(project, change):
+    """plan.md exists, points at this change and every Requirement reaches a task; specs untouched."""
+    problems = change_problems(project, change)
+    if problems:
+        return finish("plan", "post", problems)
+    directory = change_dir(project, change)
+    plan_file = directory / "plan.md"
+    problems = fresh_review_problems(project, change, "PASS")
+    if not plan_file.is_file():
+        problems.append(f"{plan_file.relative_to(project)} not found")
+    else:
+        names = trace.requirement_names(directory)
+        relative = str(directory.relative_to(project))
+        problems += [f"plan.md: {p}" for p in plan.check(plan_file.read_text(), relative, names)]
+    files = [plan_file, *sorted((directory / "specs").glob("**/spec.md"))]
+    code = finish("plan", "post", problems, evidence.write(project, change, "plan", problems, files))
+    if code == 0:
+        print(f"next: openpowers apply --change {change} --pre")
+    return code
+
+
 GATES = {
     ("grill", "pre"): grill_pre,
     ("grill", "post"): grill_post,
@@ -334,4 +355,5 @@ GATES = {
     ("update-change", "pre"): update_change_pre,
     ("update-change", "post"): update_change_post,
     ("plan", "pre"): plan_pre,
+    ("plan", "post"): plan_post,
 }

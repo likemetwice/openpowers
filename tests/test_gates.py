@@ -438,6 +438,45 @@ class PlanPreWithRealOpenspec(RealChange):
         self.assertIn("no evidence for step spec-review", result.stderr)
 
 
+@unittest.skipUnless(shutil.which("openspec"), "openspec is not installed")
+class PlanPostWithRealOpenspec(RealChange):
+    def setUp(self):
+        super().setUp()
+        self.write("spec-review.md", PASS)
+        self.assertEqual(self.gate("spec-review", "--post").returncode, 0)
+
+    def test_plan_covering_every_requirement_passes(self):
+        from tests.test_plan import PLAN
+
+        self.write("plan.md", PLAN)
+        result = self.gate("plan", "--post")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"next: openpowers apply --change {CHANGE} --pre", result.stdout)
+        self.assertIn(f"openspec/changes/{CHANGE}/plan.md", self.evidence("plan")["files"])
+
+    def test_uncovered_requirement_fails(self):
+        from tests.test_plan import PLAN
+
+        self.write("plan.md", PLAN.replace("Legacy JSON export; ", ""))
+        result = self.gate("plan", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("plan.md: requirement 'Legacy JSON export' is not implemented by any task", result.stderr)
+
+    def test_missing_plan_fails(self):
+        result = self.gate("plan", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"openspec/changes/{CHANGE}/plan.md not found", result.stderr)
+
+    def test_spec_edited_while_planning_fails(self):
+        from tests.test_plan import PLAN
+
+        self.write("plan.md", PLAN)
+        self.write("specs/export/spec.md", SPEC + "\n")
+        result = self.gate("plan", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("spec.md changed after spec-review", result.stderr)
+
+
 BUILDER_CHECK = """# Builder Check Prompt
 
 ```

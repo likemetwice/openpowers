@@ -63,6 +63,15 @@ def requirements(path, text):
         yield current
 
 
+def requirement_names(change_dir):
+    """Names of every traced Requirement in a change's specs, in file order."""
+    return [
+        req.name
+        for spec in sorted((change_dir / "specs").glob("**/spec.md"))
+        for req in requirements(str(spec.relative_to(change_dir)), spec.read_text())
+    ]
+
+
 def cited_ids(req):
     """Check one requirement's Traces line; return (problems, cited IDs)."""
     traces = [line for line in req.lines if line.startswith("Traces:")]
