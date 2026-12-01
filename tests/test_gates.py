@@ -477,6 +477,56 @@ class PlanPostWithRealOpenspec(RealChange):
         self.assertIn("spec.md changed after spec-review", result.stderr)
 
 
+@unittest.skipUnless(shutil.which("openspec") and shutil.which("git"), "openspec or git is not installed")
+class ApplyPreWithRealOpenspec(RealChange):
+    def setUp(self):
+        super().setUp()
+        from tests.test_plan import PLAN
+
+        self.write("spec-review.md", PASS)
+        self.assertEqual(self.gate("spec-review", "--post").returncode, 0)
+        self.write("plan.md", PLAN)
+        self.assertEqual(self.gate("plan", "--post").returncode, 0)
+
+    def git(self, *args):
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=self.project, capture_output=True, check=True
+        )
+
+    def test_passes_on_a_feature_branch(self):
+        self.git("init", "-q", "-b", CHANGE)
+        result = self.gate("apply", "--pre")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"next: run superpowers subagent-driven-development on {self.change / 'plan.md'}", result.stdout)
+        self.assertIn(f"copy progress.md to {self.change / 'apply-ledger.md'}", result.stdout)
+
+    def test_refuses_main(self):
+        self.git("init", "-q", "-b", "main")
+        result = self.gate("apply", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("on branch main; create a feature branch first", result.stderr)
+
+    def test_refuses_detached_head(self):
+        self.git("init", "-q", "-b", CHANGE)
+        self.git("commit", "-q", "--allow-empty", "-m", "start")
+        self.git("checkout", "-q", "--detach")
+        result = self.gate("apply", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("HEAD is detached", result.stderr)
+
+    def test_refuses_without_git(self):
+        result = self.gate("apply", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not a git repository", result.stderr)
+
+    def test_refuses_plan_edited_after_plan_post(self):
+        self.git("init", "-q", "-b", CHANGE)
+        self.write("plan.md", (self.change / "plan.md").read_text() + "\nEdited.\n")
+        result = self.gate("apply", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"openspec/changes/{CHANGE}/plan.md changed after plan", result.stderr)
+
+
 BUILDER_CHECK = """# Builder Check Prompt
 
 ```

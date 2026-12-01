@@ -345,6 +345,54 @@ def plan_post(project, change):
     return code
 
 
+def branch_problems(project):
+    """Implementation happens on a feature branch of the current checkout (ADR-0018)."""
+    result = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=project, stdin=subprocess.DEVNULL, capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        return ["not a git repository; apply needs one"]
+    branch = result.stdout.strip()
+    if not branch:
+        return ["HEAD is detached; check out a feature branch"]
+    if branch in ("main", "master"):
+        return [f"on branch {branch}; create a feature branch first, like `git switch -c <change>`"]
+    return []
+
+
+def fresh_plan_problems(project, change):
+    """plan passed, plan.md and the specs are unchanged since, and plan.md still passes its check."""
+    problems = evidence_problems(project, change, "plan")
+    if problems:
+        return problems
+    record = json.loads(evidence.path(project, change, "plan").read_text())
+    problems = [
+        f"{name} changed after plan; run `openpowers plan --change {change} --pre` again"
+        for name in evidence.changed_files(project, record)
+    ]
+    if problems:
+        return problems
+    directory = change_dir(project, change)
+    relative = str(directory.relative_to(project))
+    names = trace.requirement_names(directory)
+    return [f"plan.md: {p}" for p in plan.check((directory / "plan.md").read_text(), relative, names)]
+
+
+def apply_pre(project, change):
+    """A fresh plan of a still-passing review, and a feature branch to build it on."""
+    problems = project_problems(project) or change_problems(project, change)
+    if not problems:
+        problems = fresh_review_problems(project, change, "PASS") or fresh_plan_problems(project, change)
+    if not problems:
+        problems = branch_problems(project)
+    code = finish("apply", "pre", problems)
+    if code == 0:
+        directory = change_dir(project, change)
+        print(f"next: run superpowers subagent-driven-development on {directory / 'plan.md'} in this checkout; "
+              f"before it deletes its workspace, copy progress.md to {directory / 'apply-ledger.md'}")
+    return code
+
+
 GATES = {
     ("grill", "pre"): grill_pre,
     ("grill", "post"): grill_post,
@@ -356,4 +404,5 @@ GATES = {
     ("update-change", "post"): update_change_post,
     ("plan", "pre"): plan_pre,
     ("plan", "post"): plan_post,
+    ("apply", "pre"): apply_pre,
 }
