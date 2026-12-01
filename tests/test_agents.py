@@ -68,7 +68,7 @@ class InstallSkills(unittest.TestCase):
         self.skill = self.project / ".opencode" / "skills" / "openpowers-spec-review" / "SKILL.md"
 
     def test_copies_skills(self):
-        self.assertEqual(agents.install_skills(self.project), ["openpowers-grill", "openpowers-spec-review"])
+        self.assertEqual(agents.install_skills(self.project), ["openpowers-grill", "openpowers-propose", "openpowers-spec-review"])
         self.assertTrue(self.skill.read_text().startswith("---\nname: openpowers-spec-review\n"))
 
     def test_replaces_an_older_copy(self):
