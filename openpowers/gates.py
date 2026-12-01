@@ -52,18 +52,24 @@ def evidence_problems(project, change, step):
 
 
 def fresh_review_problems(project, change, verdict):
-    """spec-review recorded `verdict`, and nothing it reviewed has changed since."""
-    record_path = evidence.path(project, change, "spec-review")
+    """spec-review passed, nothing it reviewed has changed since, and spec-review.md gives `verdict`.
+
+    The verdict is read from spec-review.md itself, never from the evidence record.
+    """
     problems = evidence_problems(project, change, "spec-review")
     if problems:
         return problems
-    record = json.loads(record_path.read_text())
-    if record.get("verdict") != verdict:
-        return [f"spec-review verdict is {record.get('verdict')}, this step needs {verdict}"]
-    return [
+    record = json.loads(evidence.path(project, change, "spec-review").read_text())
+    problems = [
         f"{name} changed after spec-review; run `openpowers spec-review --change {change} --pre` again"
         for name in evidence.changed_files(project, record)
     ]
+    if problems:
+        return problems
+    found = spec_review.verdict((change_dir(project, change) / "spec-review.md").read_text())
+    if found != verdict:
+        return [f"spec-review verdict is {found}, this step needs {verdict}"]
+    return []
 
 
 def grill_problems(project, change):
@@ -305,6 +311,19 @@ def update_change_post(project, change):
     return code
 
 
+def plan_pre(project, change):
+    """The latest spec-review passed and still describes the current change, which still passes its checks."""
+    problems = project_problems(project) or change_problems(project, change)
+    if not problems:
+        problems = fresh_review_problems(project, change, "PASS") or spec_problems(project, change)[0]
+    code = finish("plan", "pre", problems)
+    if code == 0:
+        directory = change_dir(project, change)
+        print(f"next: run superpowers writing-plans for the spec in {directory} "
+              f"and save the plan to {directory / 'plan.md'}")
+    return code
+
+
 GATES = {
     ("grill", "pre"): grill_pre,
     ("grill", "post"): grill_post,
@@ -314,4 +333,5 @@ GATES = {
     ("spec-review", "post"): spec_review_post,
     ("update-change", "pre"): update_change_pre,
     ("update-change", "post"): update_change_post,
+    ("plan", "pre"): plan_pre,
 }

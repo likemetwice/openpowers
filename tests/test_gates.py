@@ -398,6 +398,46 @@ class UpdateChangePostWithRealOpenspec(RealChange):
         self.assertIn("grill.md: D3 was removed; never remove or renumber entries", result.stderr)
 
 
+@unittest.skipUnless(shutil.which("openspec"), "openspec is not installed")
+class PlanPreWithRealOpenspec(RealChange):
+    def review(self, report):
+        self.write("spec-review.md", report)
+        self.assertEqual(self.gate("spec-review", "--post").returncode, 0)
+
+    def test_passes_after_a_passing_review(self):
+        self.review(PASS)
+        result = self.gate("plan", "--pre")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"next: run superpowers writing-plans for the spec in {self.change}", result.stdout)
+        self.assertIn(f"save the plan to {self.change / 'plan.md'}", result.stdout)
+
+    def test_fails_after_changes_required(self):
+        self.review(CHANGES)
+        result = self.gate("plan", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("spec-review verdict is CHANGES_REQUIRED, this step needs PASS", result.stderr)
+
+    def test_fails_when_spec_changed_after_review(self):
+        self.review(PASS)
+        self.write("design.md", "## Context\n\nChanged after the review.\n")
+        result = self.gate("plan", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"openspec/changes/{CHANGE}/design.md changed after spec-review", result.stderr)
+
+    def test_verdict_comes_from_the_report_not_the_evidence(self):
+        self.review(CHANGES)
+        record = self.project / ".openpowers" / "evidence" / CHANGE / "spec-review.json"
+        record.write_text(record.read_text().replace('"CHANGES_REQUIRED"', '"PASS"'))
+        result = self.gate("plan", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("spec-review verdict is CHANGES_REQUIRED, this step needs PASS", result.stderr)
+
+    def test_fails_without_a_review(self):
+        result = self.gate("plan", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no evidence for step spec-review", result.stderr)
+
+
 BUILDER_CHECK = """# Builder Check Prompt
 
 ```
