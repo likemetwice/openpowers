@@ -28,3 +28,13 @@ def write(project, change, step, problems, files, **extra):
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(record, indent=2) + "\n")
     return target
+
+
+def changed_files(project, record):
+    """Files listed in an evidence record whose content changed or that disappeared since."""
+    changed = []
+    for name, digest in record["files"].items():
+        f = project / name
+        if not f.is_file() or hashlib.sha256(f.read_bytes()).hexdigest() != digest:
+            changed.append(name)
+    return changed

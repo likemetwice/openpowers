@@ -228,6 +228,38 @@ class SpecReviewPost(GateTest):
         self.assertIn("duplicate ID D2", result.stderr)
 
 
+class UpdateChangePre(SpecReviewPost):
+    def test_passes_after_changes_required(self):
+        self.post(CHANGES)
+        result = self.gate("update-change", "--pre")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"next: run openspec-update-change for change {CHANGE} to apply {self.change / 'spec-review.md'}", result.stdout)
+
+    def test_fails_without_a_review(self):
+        result = self.gate("update-change", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no evidence for step spec-review", result.stderr)
+
+    def test_fails_when_review_passed(self):
+        self.post(PASS)
+        result = self.gate("update-change", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("spec-review verdict is PASS, this step needs CHANGES_REQUIRED", result.stderr)
+
+    def test_fails_when_review_report_was_malformed(self):
+        self.post(CHANGES.replace("CHANGES_REQUIRED", "LGTM"))
+        result = self.gate("update-change", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("step spec-review did not pass", result.stderr)
+
+    def test_fails_when_a_reviewed_file_changed(self):
+        self.post(CHANGES)
+        (self.change / "specs" / "export" / "spec.md").write_text("## ADDED Requirements\n\nedited\n")
+        result = self.gate("update-change", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"openspec/changes/{CHANGE}/specs/export/spec.md changed after spec-review", result.stderr)
+
+
 PROPOSAL = "## Why\n\nUsers need CSV.\n\n## What Changes\n\n- Add CSV export.\n"
 
 
@@ -313,6 +345,21 @@ class ProposePostWithRealOpenspec(RealChange):
         result = self.post()
         self.assertEqual(result.returncode, 1)
         self.assertIn("error: openspec validate:", result.stderr)
+
+
+@unittest.skipUnless(shutil.which("openspec"), "openspec is not installed")
+class UpdateChangePostWithRealOpenspec(RealChange):
+    def test_traced_update_passes_and_points_back_to_spec_review(self):
+        result = self.gate("update-change", "--post")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"next: openpowers spec-review --change {CHANGE} --pre", result.stdout)
+        self.assertTrue(self.evidence("update-change")["pass"])
+
+    def test_new_decision_not_yet_traced_fails(self):
+        self.write("grill.md", GRILL.replace("## Out of scope", "- D4: Done todos are exported.\n\n## Out of scope"))
+        result = self.gate("update-change", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("D4 from grill.md is not traced by any Requirement", result.stderr)
 
 
 BUILDER_CHECK = """# Builder Check Prompt

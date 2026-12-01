@@ -51,6 +51,21 @@ def evidence_problems(project, change, step):
     return []
 
 
+def fresh_review_problems(project, change, verdict):
+    """spec-review recorded `verdict`, and nothing it reviewed has changed since."""
+    record_path = evidence.path(project, change, "spec-review")
+    problems = evidence_problems(project, change, "spec-review")
+    if problems:
+        return problems
+    record = json.loads(record_path.read_text())
+    if record.get("verdict") != verdict:
+        return [f"spec-review verdict is {record.get('verdict')}, this step needs {verdict}"]
+    return [
+        f"{name} changed after spec-review; run `openpowers spec-review --change {change} --pre` again"
+        for name in evidence.changed_files(project, record)
+    ]
+
+
 def grill_problems(project, change):
     """Format check of grill.md, and the file it checked."""
     grill_file = change_dir(project, change) / "grill.md"
@@ -239,6 +254,32 @@ def spec_review_post(project, change):
     return code
 
 
+def update_change_pre(project, change):
+    """The latest spec-review asked for changes, and it still describes the current files."""
+    problems = project_problems(project) or change_problems(project, change)
+    if not problems:
+        problems = fresh_review_problems(project, change, "CHANGES_REQUIRED")
+    code = finish("update-change", "pre", problems)
+    if code == 0:
+        report = change_dir(project, change) / "spec-review.md"
+        print(f"next: run openspec-update-change for change {change} to apply {report}; "
+              "the user's answers to its questions become new decisions in grill.md")
+    return code
+
+
+def update_change_post(project, change):
+    """The updated change is complete, valid and fully traced again."""
+    problems = change_problems(project, change)
+    if problems:
+        return finish("update-change", "post", problems)
+    problems, files = spec_problems(project, change)
+    record = evidence.write(project, change, "update-change", problems, files)
+    code = finish("update-change", "post", problems, record)
+    if code == 0:
+        print(f"next: openpowers spec-review --change {change} --pre")
+    return code
+
+
 GATES = {
     ("grill", "pre"): grill_pre,
     ("grill", "post"): grill_post,
@@ -246,4 +287,6 @@ GATES = {
     ("propose", "post"): propose_post,
     ("spec-review", "pre"): spec_review_pre,
     ("spec-review", "post"): spec_review_post,
+    ("update-change", "pre"): update_change_pre,
+    ("update-change", "post"): update_change_post,
 }
