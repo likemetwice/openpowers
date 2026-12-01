@@ -68,7 +68,7 @@ class InstallSkills(unittest.TestCase):
         self.skill = self.project / ".opencode" / "skills" / "openpowers-spec-review" / "SKILL.md"
 
     def test_copies_skills(self):
-        self.assertEqual(agents.install_skills(self.project), ["openpowers-spec-review"])
+        self.assertEqual(agents.install_skills(self.project), ["openpowers-grill", "openpowers-spec-review"])
         self.assertTrue(self.skill.read_text().startswith("---\nname: openpowers-spec-review\n"))
 
     def test_replaces_an_older_copy(self):
@@ -92,6 +92,21 @@ class SpecReviewSkill(unittest.TestCase):
         marker = "start the spec-reviewer subagent with:"
         self.assertIn(marker, skill)
         self.assertIn(marker, inspect.getsource(gates.spec_review_pre))
+
+
+class SkillsCallRealGates(unittest.TestCase):
+    """Every `openpowers <step> --change <change> --pre|--post` a skill tells the agent to run must exist."""
+
+    def test_every_gate_a_skill_names_exists(self):
+        import re
+
+        from openpowers import gates
+
+        for skill in sorted((TEMPLATES / "skills").glob("*/SKILL.md")):
+            text = skill.read_text()
+            named = set(re.findall(r"openpowers ([a-z-]+) --change <change> --(pre|post)", text))
+            self.assertTrue(named, f"{skill.parent.name} names no gate")
+            self.assertLessEqual(named, set(gates.GATES), f"{skill.parent.name} names a gate that does not exist")
 
 
 class RolePrompt(unittest.TestCase):
