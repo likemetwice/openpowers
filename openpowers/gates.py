@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from openpowers import evidence, grill, plan, schema, spec_review, superpowers, trace
+from openpowers import evidence, grill, ledger, plan, schema, spec_review, superpowers, trace
 
 
 def change_dir(project, change):
@@ -393,6 +393,50 @@ def apply_pre(project, change):
     return code
 
 
+TEST_TIMEOUT = 30 * 60
+OUTPUT_TAIL = 20
+
+
+def run_tests(project, command):
+    """Run the plan's test command from the project root. Return (exit code, last lines of output)."""
+    try:
+        result = subprocess.run(
+            command, shell=True, cwd=project, stdin=subprocess.DEVNULL,
+            capture_output=True, text=True, timeout=TEST_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired:
+        return None, f"timed out after {TEST_TIMEOUT} seconds"
+    tail = "\n".join((result.stdout + result.stderr).strip().splitlines()[-OUTPUT_TAIL:])
+    return result.returncode, tail
+
+
+def apply_post(project, change):
+    """Every plan task is complete in the SDD ledger with commits on this branch, and the tests pass."""
+    problems = change_problems(project, change)
+    if problems:
+        return finish("apply", "post", problems)
+    directory = change_dir(project, change)
+    ledger_file = directory / "apply-ledger.md"
+    problems = fresh_plan_problems(project, change)
+    tests = {"command": None, "exit": None}
+    if not problems:
+        plan_text = (directory / "plan.md").read_text()
+        if not ledger_file.is_file():
+            problems.append(f"{ledger_file.relative_to(project)} not found; copy the SDD progress.md there")
+        else:
+            problems += [f"apply-ledger.md: {p}" for p in ledger.check(ledger_file.read_text(), plan.tasks(plan_text), project)]
+        tests["command"] = plan.test_command(plan_text)
+        tests["exit"], output = run_tests(project, tests["command"])
+        if tests["exit"] != 0:
+            problems.append(f"test command `{tests['command']}` failed ({tests['exit']}):\n{output}")
+    files = [directory / "plan.md", ledger_file]
+    record = evidence.write(project, change, "apply", problems, files, tests=tests)
+    code = finish("apply", "post", problems, record)
+    if code == 0:
+        print(f"next: openpowers verify --change {change} --pre")
+    return code
+
+
 GATES = {
     ("grill", "pre"): grill_pre,
     ("grill", "post"): grill_post,
@@ -405,4 +449,5 @@ GATES = {
     ("plan", "pre"): plan_pre,
     ("plan", "post"): plan_post,
     ("apply", "pre"): apply_pre,
+    ("apply", "post"): apply_post,
 }

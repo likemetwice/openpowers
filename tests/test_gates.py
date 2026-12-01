@@ -527,6 +527,75 @@ class ApplyPreWithRealOpenspec(RealChange):
         self.assertIn(f"openspec/changes/{CHANGE}/plan.md changed after plan", result.stderr)
 
 
+@unittest.skipUnless(shutil.which("openspec") and shutil.which("git"), "openspec or git is not installed")
+class ApplyPostWithRealOpenspec(RealChange):
+    def setUp(self):
+        super().setUp()
+        self.write("spec-review.md", PASS)
+        self.assertEqual(self.gate("spec-review", "--post").returncode, 0)
+        self.use_test_command("true")
+        self.git("init", "-q", "-b", CHANGE)
+        self.commits = []
+        for task in ("1", "2"):
+            self.git("commit", "-q", "--allow-empty", "-m", f"task {task}")
+            self.commits.append(self.git("rev-parse", "--short", "HEAD"))
+
+    def use_test_command(self, command):
+        from tests.test_plan import PLAN
+
+        self.write("plan.md", PLAN.replace("`python3 -m unittest`", f"`{command}`"))
+        self.assertEqual(self.gate("plan", "--post").returncode, 0)
+
+    def git(self, *args):
+        result = subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=self.project, capture_output=True, text=True, check=True,
+        )
+        return result.stdout.strip()
+
+    def ledger(self, *lines):
+        self.write("apply-ledger.md", "# SDD ledger — plan: plan.md\n\n" + "\n".join(lines) + "\n")
+
+    def complete(self, task, base, head):
+        return f"Task {task}: complete (commits {base}..{head}, review clean)"
+
+    def test_complete_ledger_and_green_tests_pass(self):
+        first, second = self.commits
+        self.ledger(self.complete("1", first, first), self.complete("2", first, second))
+        result = self.gate("apply", "--post")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"next: openpowers verify --change {CHANGE} --pre", result.stdout)
+        self.assertEqual(self.evidence("apply")["tests"], {"command": "true", "exit": 0})
+
+    def test_task_missing_from_ledger_fails(self):
+        first, _ = self.commits
+        self.ledger(self.complete("1", first, first))
+        result = self.gate("apply", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("apply-ledger.md: Task 2 has no `Task 2: complete (commits ...)` line", result.stderr)
+
+    def test_commit_outside_history_fails(self):
+        first, _ = self.commits
+        self.ledger(self.complete("1", first, first), self.complete("2", first, "deadbee"))
+        result = self.gate("apply", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Task 2: commit deadbee is not in the history of HEAD", result.stderr)
+
+    def test_missing_ledger_fails(self):
+        result = self.gate("apply", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("apply-ledger.md not found; copy the SDD progress.md there", result.stderr)
+
+    def test_failing_tests_fail_with_their_output(self):
+        self.use_test_command("echo boom; false")
+        first, second = self.commits
+        self.ledger(self.complete("1", first, first), self.complete("2", first, second))
+        result = self.gate("apply", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("test command `echo boom; false` failed (1):\nboom", result.stderr)
+        self.assertEqual(self.evidence("apply")["tests"]["exit"], 1)
+
+
 BUILDER_CHECK = """# Builder Check Prompt
 
 ```
