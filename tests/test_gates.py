@@ -349,17 +349,53 @@ class ProposePostWithRealOpenspec(RealChange):
 
 @unittest.skipUnless(shutil.which("openspec"), "openspec is not installed")
 class UpdateChangePostWithRealOpenspec(RealChange):
+    REVIEW = CHANGES  # F1, F2 and Q1
+
+    def setUp(self):
+        super().setUp()
+        self.write("spec-review.md", self.REVIEW)
+        self.assertEqual(self.gate("spec-review", "--post").returncode, 0)
+
+    def add_decision(self, entry, trace=True):
+        self.write("grill.md", GRILL.replace("## Out of scope", f"{entry}\n\n## Out of scope"))
+        if trace:
+            self.write("specs/export/spec.md", SPEC.replace("Traces: D1, D2", "Traces: D1, D2, D4"))
+
     def test_traced_update_passes_and_points_back_to_spec_review(self):
         result = self.gate("update-change", "--post")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"next: openpowers spec-review --change {CHANGE} --pre", result.stdout)
         self.assertTrue(self.evidence("update-change")["pass"])
 
+    def test_new_decision_answering_a_question_passes(self):
+        self.add_decision("- D4: Done todos are exported. (Q1)")
+        result = self.gate("update-change", "--post")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_new_decision_not_yet_traced_fails(self):
-        self.write("grill.md", GRILL.replace("## Out of scope", "- D4: Done todos are exported.\n\n## Out of scope"))
+        self.add_decision("- D4: Done todos are exported. (Q1)", trace=False)
         result = self.gate("update-change", "--post")
         self.assertEqual(result.returncode, 1)
         self.assertIn("D4 from grill.md is not traced by any Requirement", result.stderr)
+
+    def test_new_decision_without_review_item_fails(self):
+        self.add_decision("- D4: Done todos are exported.")
+        result = self.gate("update-change", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("new entry D4 must end with the review item it answers, like (F1) or (Q1)", result.stderr)
+
+    def test_new_decision_answering_an_unknown_item_fails(self):
+        self.add_decision("- D4: Done todos are exported. (Q9)")
+        result = self.gate("update-change", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("D4 answers Q9, which is not in spec-review.md", result.stderr)
+
+    def test_removed_decision_fails(self):
+        self.write("grill.md", GRILL.replace("- D3: Drop the legacy JSON export.\n", ""))
+        self.write("specs/export/spec.md", SPEC.replace("Traces: D3", "Traces: D1"))
+        result = self.gate("update-change", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("grill.md: D3 was removed; never remove or renumber entries", result.stderr)
 
 
 BUILDER_CHECK = """# Builder Check Prompt

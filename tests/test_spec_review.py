@@ -76,6 +76,11 @@ class Check(unittest.TestCase):
         self.assertEqual(problems, ["duplicate ID F1"])
 
 
+class ItemIds(unittest.TestCase):
+    def test_lists_findings_then_questions(self):
+        self.assertEqual(spec_review.item_ids(CHANGES), ["F1", "F2", "Q1"])
+
+
 class GrillIds(unittest.TestCase):
     def test_all_ids_in_file_order(self):
         self.assertEqual(GRILL_IDS, ["D1", "D2", "X1", "C1"])

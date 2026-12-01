@@ -246,7 +246,10 @@ def spec_review_post(project, change):
     verdict = spec_review.verdict(report.read_text()) if report.is_file() and not problems else None
     files = [directory / name for name in ("grill.md", "proposal.md", "design.md")]
     files += sorted((directory / "specs").glob("**/spec.md")) + [report]
-    record = evidence.write(project, change, "spec-review", problems, files, verdict=verdict)
+    grill_ids = grill.ids((directory / "grill.md").read_text()) if not problems else None
+    record = evidence.write(
+        project, change, "spec-review", problems, files, verdict=verdict, grill_ids=grill_ids
+    )
     code = finish("spec-review", "post", problems, record)
     if code == 0:
         step = "plan" if verdict == "PASS" else "update-change"
@@ -267,12 +270,34 @@ def update_change_pre(project, change):
     return code
 
 
+def answer_problems(project, change):
+    """grill.md entries added since spec-review each end with the review item they answer, `(F<n>)` or
+    `(Q<n>)`; entries the review saw are all still there."""
+    record = json.loads(evidence.path(project, change, "spec-review").read_text())
+    before = record.get("grill_ids") or []
+    directory = change_dir(project, change)
+    now = grill.entries((directory / "grill.md").read_text())
+    items = spec_review.item_ids((directory / "spec-review.md").read_text())
+    problems = [f"grill.md: {i} was removed; never remove or renumber entries" for i in before if i not in now]
+    for i, text in now.items():
+        if i in before:
+            continue
+        answer = re.search(r"\(([FQ]\d+)\)$", text)
+        if not answer:
+            problems.append(f"grill.md: new entry {i} must end with the review item it answers, like (F1) or (Q1)")
+        elif answer.group(1) not in items:
+            problems.append(f"grill.md: {i} answers {answer.group(1)}, which is not in spec-review.md")
+    return problems
+
+
 def update_change_post(project, change):
-    """The updated change is complete, valid and fully traced again."""
-    problems = change_problems(project, change)
+    """The updated change is complete, valid and fully traced again; new decisions answer the review."""
+    problems = change_problems(project, change) or evidence_problems(project, change, "spec-review")
     if problems:
         return finish("update-change", "post", problems)
     problems, files = spec_problems(project, change)
+    if not any(p.startswith("grill.md:") for p in problems):
+        problems += answer_problems(project, change)
     record = evidence.write(project, change, "update-change", problems, files)
     code = finish("update-change", "post", problems, record)
     if code == 0:

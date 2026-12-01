@@ -52,3 +52,14 @@ def verdict(text):
     """PASS, CHANGES_REQUIRED, or None if the verdict is malformed."""
     lines = sections(text).get("Verdict", [])
     return lines[0] if len(lines) == 1 and lines[0] in VERDICTS else None
+
+
+def item_ids(text):
+    """The F<n> and Q<n> IDs declared in spec-review.md."""
+    found = sections(text)
+    return [
+        m.group(1)
+        for name, pattern in (("Findings", FINDING), ("Questions", QUESTION))
+        for line in found.get(name, [])
+        if (m := pattern.fullmatch(line))
+    ]

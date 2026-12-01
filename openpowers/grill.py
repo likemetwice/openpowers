@@ -52,10 +52,15 @@ def decision_ids(text):
 
 def ids(text):
     """Every D<n>, X<n> and C<n> ID declared in its own section, in file order."""
+    return list(entries(text))
+
+
+def entries(text):
+    """ID -> entry text for every D<n>, X<n> and C<n> declared in its own section, in file order."""
     found = sections(text)
-    return [
-        m.group(1)
+    return {
+        m.group(1): m.group(2)
         for name, prefix in ID_SECTIONS.items()
         for line in found.get(name, [])
-        if (m := re.fullmatch(rf"- ({prefix}\d+): \S.*", line))
-    ]
+        if (m := re.fullmatch(rf"- ({prefix}\d+): (\S.*)", line))
+    }
