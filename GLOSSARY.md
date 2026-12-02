@@ -2,7 +2,7 @@
 
 The adapter process that composes openspec and superpowers into one development flow without forking either framework.
 
-Flow: init → grill → propose → spec-review → update-change (→ spec-review again until PASS) → plan → apply → verify → archive; explore is optional before grill.
+Flow: init → grill → propose → spec-review → update-change (→ spec-review again until PASS) → plan → apply → archive; explore is optional before grill.
 
 ## Language
 

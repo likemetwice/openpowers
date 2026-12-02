@@ -564,7 +564,7 @@ class ApplyPostWithRealOpenspec(RealChange):
         self.ledger(self.complete("1", first, first), self.complete("2", first, second))
         result = self.gate("apply", "--post")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f"next: openpowers verify --change {CHANGE} --pre", result.stdout)
+        self.assertIn(f"next: openpowers archive --change {CHANGE} --pre", result.stdout)
         self.assertEqual(self.evidence("apply")["tests"], {"command": "true", "exit": 0})
 
     def test_task_missing_from_ledger_fails(self):

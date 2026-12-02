@@ -21,7 +21,7 @@ A spec-first, test-driven flow for coding agents. [OpenSpec](https://github.com/
 flowchart LR
   grill --> propose --> review[spec-review]
   review -- changes --> update[update-change] --> review
-  review -- pass --> plan --> apply --> verify --> archive
+  review -- pass --> plan --> apply --> archive
 ```
 
 | Step | What happens | You get |
@@ -32,7 +32,6 @@ flowchart LR
 | **update-change** | You accept findings, OpenSpec applies them | updated specs |
 | **plan** | superpowers writes a test-first plan | `plan.md` |
 | **apply** | superpowers builds it task by task, each task reviewed | commits |
-| **verify** | OpenSpec checks the code against the specs | report |
 | **archive** | OpenSpec archives the change, and you open the PR | 🎉 |
 
 Every step stops for your review. Nothing runs on autopilot.

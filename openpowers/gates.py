@@ -433,7 +433,7 @@ def apply_post(project, change):
     record = evidence.write(project, change, "apply", problems, files, tests=tests)
     code = finish("apply", "post", problems, record)
     if code == 0:
-        print(f"next: openpowers verify --change {change} --pre")
+        print(f"next: openpowers archive --change {change} --pre")
     return code
 
 
