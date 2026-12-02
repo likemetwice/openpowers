@@ -437,6 +437,75 @@ def apply_post(project, change):
     return code
 
 
+def fresh_apply_problems(project, change):
+    """apply passed, and plan.md and apply-ledger.md are unchanged since (tests are not rerun)."""
+    problems = evidence_problems(project, change, "apply")
+    if problems:
+        return problems
+    record = json.loads(evidence.path(project, change, "apply").read_text())
+    return [
+        f"{name} changed after apply; run `openpowers apply --change {change} --post` again"
+        for name in evidence.changed_files(project, record)
+    ]
+
+
+def archive_pre(project, change):
+    """A fresh apply of a fresh plan of a still-passing review."""
+    problems = project_problems(project) or change_problems(project, change)
+    if not problems:
+        problems = (
+            fresh_review_problems(project, change, "PASS")
+            or fresh_plan_problems(project, change)
+            or fresh_apply_problems(project, change)
+        )
+    code = finish("archive", "pre", problems)
+    if code == 0:
+        print(f"next: run openspec-archive-change for {change}")
+    return code
+
+
+# Files openpowers adds to a change; they must be archived with it (ADR-0008).
+ARCHIVED_FILES = ("grill.md", "spec-review.md", "plan.md", "apply-ledger.md")
+
+
+def archived_dir(project, change):
+    """The newest `openspec/changes/archive/<date>-<change>` folder, or None."""
+    found = sorted(
+        d for d in (project / "openspec" / "changes" / "archive").glob(f"*-{change}")
+        if re.fullmatch(rf"\d{{4}}-\d{{2}}-\d{{2}}-{re.escape(change)}", d.name)
+    )
+    return found[-1] if found else None
+
+
+def archive_post(project, change):
+    """The change moved to the archive with every openpowers file; Traces stripped from the main specs."""
+    problems = project_problems(project)
+    if not problems and change_dir(project, change).is_dir():
+        problems = [f"change {change!r} is not archived yet; run openspec-archive-change"]
+    archived = None if problems else archived_dir(project, change)
+    if not problems and archived is None:
+        problems = [f"no archived change {change!r} under openspec/changes/archive"]
+    if not problems and change_schema(archived) != schema.NAME:
+        problems = [f"archived change {change!r} does not use schema {schema.NAME!r}"]
+    if not problems:
+        problems = evidence_problems(project, change, "apply")
+    stripped = {}
+    if not problems:
+        problems = [f"{archived.relative_to(project) / name} not found" for name in ARCHIVED_FILES
+                    if not (archived / name).is_file()]
+        stripped = trace.strip_main_specs(project)
+        problems += [f"{name} still has `Traces:` lines" for name in trace.strip_main_specs(project)]
+    files = sorted((project / "openspec" / "specs").glob("**/spec.md"))
+    archived_as = str(archived.relative_to(project)) if archived else None
+    record = evidence.write(project, change, "archive", problems, files, archived=archived_as, stripped=stripped)
+    code = finish("archive", "post", problems, record)
+    if code == 0:
+        for name, count in stripped.items():
+            print(f"ok: removed {count} `Traces:` lines from {name}")
+        print("next: review the main specs and open the pull request")
+    return code
+
+
 GATES = {
     ("grill", "pre"): grill_pre,
     ("grill", "post"): grill_post,
@@ -450,4 +519,6 @@ GATES = {
     ("plan", "post"): plan_post,
     ("apply", "pre"): apply_pre,
     ("apply", "post"): apply_post,
+    ("archive", "pre"): archive_pre,
+    ("archive", "post"): archive_post,
 }

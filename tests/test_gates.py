@@ -596,6 +596,75 @@ class ApplyPostWithRealOpenspec(RealChange):
         self.assertEqual(self.evidence("apply")["tests"]["exit"], 1)
 
 
+@unittest.skipUnless(shutil.which("openspec") and shutil.which("git"), "openspec or git is not installed")
+class ArchiveWithRealOpenspec(RealChange):
+    """A change that passed apply, on a feature branch."""
+
+    def setUp(self):
+        super().setUp()
+        from tests.test_plan import PLAN
+
+        self.write("spec-review.md", PASS)
+        self.assertEqual(self.gate("spec-review", "--post").returncode, 0)
+        self.write("plan.md", PLAN.replace("`python3 -m unittest`", "`true`"))
+        self.assertEqual(self.gate("plan", "--post").returncode, 0)
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run([*git, "init", "-q", "-b", CHANGE], cwd=self.project, check=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "task"], cwd=self.project, check=True)
+        head = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], cwd=self.project, capture_output=True, text=True, check=True
+        ).stdout.strip()
+        self.write("apply-ledger.md", "".join(f"Task {t}: complete (commits {head}..{head}, review clean)\n" for t in "12"))
+        self.assertEqual(self.gate("apply", "--post").returncode, 0)
+
+    def archive(self):
+        subprocess.run(["openspec", "archive", CHANGE, "--yes", "--json"], cwd=self.project, capture_output=True, check=True)
+        return next((self.project / "openspec" / "changes" / "archive").iterdir())
+
+    def test_pre_passes_after_apply(self):
+        result = self.gate("archive", "--pre")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"next: run openspec-archive-change for {CHANGE}", result.stdout)
+
+    def test_pre_refuses_ledger_edited_after_apply(self):
+        self.write("apply-ledger.md", (self.change / "apply-ledger.md").read_text() + "edited\n")
+        result = self.gate("archive", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"openspec/changes/{CHANGE}/apply-ledger.md changed after apply", result.stderr)
+
+    def test_pre_refuses_without_apply(self):
+        (self.project / ".openpowers" / "evidence" / CHANGE / "apply.json").unlink()
+        result = self.gate("archive", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no evidence for step apply", result.stderr)
+
+    def test_post_strips_traces_from_main_specs(self):
+        archived = self.archive()
+        main = self.project / "openspec" / "specs" / "export" / "spec.md"
+        self.assertIn("Traces: D1, D2", main.read_text())
+        result = self.gate("archive", "--post")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ok: removed 1 `Traces:` lines from openspec/specs/export/spec.md", result.stdout)
+        self.assertNotIn("Traces:", main.read_text())
+        self.assertIn("Traces: D1, D2", (archived / "specs" / "export" / "spec.md").read_text())
+        record = self.evidence("archive")
+        self.assertEqual(record["archived"], str(archived.relative_to(self.project)))
+        self.assertEqual(record["stripped"], {"openspec/specs/export/spec.md": 1})
+        self.assertEqual(self.gate("archive", "--post").returncode, 0)
+
+    def test_post_refuses_a_change_not_archived(self):
+        result = self.gate("archive", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"change {CHANGE!r} is not archived yet", result.stderr)
+
+    def test_post_refuses_an_archive_missing_the_ledger(self):
+        archived = self.archive()
+        (archived / "apply-ledger.md").unlink()
+        result = self.gate("archive", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"{archived.relative_to(self.project)}/apply-ledger.md not found", result.stderr)
+
+
 BUILDER_CHECK = """# Builder Check Prompt
 
 ```
