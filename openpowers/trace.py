@@ -126,3 +126,34 @@ def check(change_dir):
     cited = {i for ids in links.values() for i in ids}
     problems += [f"{d} from grill.md is not traced by any Requirement" for d in decisions if d not in cited]
     return Report(problems, links)
+
+
+def strip(text):
+    """Delete `Traces:` lines outside fenced code, with the blank line each leaves doubled (ADR-0020).
+
+    Returns (new text, number of lines deleted).
+    """
+    lines = text.splitlines(keepends=True)
+    kept, fenced, deleted = [], False, 0
+    for i, line in enumerate(lines):
+        if line.startswith("```"):
+            fenced = not fenced
+        if not fenced and TRACES.fullmatch(line.rstrip()):
+            deleted += 1
+            after = lines[i + 1] if i + 1 < len(lines) else ""
+            if kept and not kept[-1].strip() and not after.strip():
+                kept.pop()
+            continue
+        kept.append(line)
+    return "".join(kept), deleted
+
+
+def strip_main_specs(project):
+    """Strip `Traces:` lines from every main spec; return {relative path: lines deleted} for changed files."""
+    changed = {}
+    for spec in sorted((project / "openspec" / "specs").glob("**/spec.md")):
+        text, deleted = strip(spec.read_text())
+        if deleted:
+            spec.write_text(text)
+            changed[str(spec.relative_to(project))] = deleted
+    return changed

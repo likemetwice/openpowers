@@ -159,5 +159,61 @@ class TraceWithRealOpenspec(unittest.TestCase):
             self.assertTrue(json.loads(out.stdout)["items"][0]["valid"], out.stdout)
 
 
+MAIN = """\
+### Requirement: Export to CSV
+The CLI SHALL print CSV.
+
+Traces: D1, D2
+
+#### Scenario: Two todos
+- **WHEN** export runs
+- **THEN** CSV is printed
+
+### Requirement: Legacy
+Removed text.
+Traces: D3
+"""
+
+STRIPPED = """\
+### Requirement: Export to CSV
+The CLI SHALL print CSV.
+
+#### Scenario: Two todos
+- **WHEN** export runs
+- **THEN** CSV is printed
+
+### Requirement: Legacy
+Removed text.
+"""
+
+
+class Strip(unittest.TestCase):
+    def test_deletes_traces_and_the_doubled_blank_line(self):
+        self.assertEqual(trace.strip(MAIN), (STRIPPED, 2))
+
+    def test_leaves_other_text_alone(self):
+        text = "Traces: see D1\n  Traces: D1\nTraces: D1 and more\n"
+        self.assertEqual(trace.strip(text), (text, 0))
+
+    def test_skips_fenced_code(self):
+        text = "```\nTraces: D1\n```\n"
+        self.assertEqual(trace.strip(text), (text, 0))
+
+    def test_second_run_changes_nothing(self):
+        self.assertEqual(trace.strip(STRIPPED), (STRIPPED, 0))
+
+    def test_main_specs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            specs = project / "openspec" / "specs"
+            (specs / "a").mkdir(parents=True)
+            (specs / "b").mkdir()
+            (specs / "a" / "spec.md").write_text(MAIN)
+            (specs / "b" / "spec.md").write_text(STRIPPED)
+            self.assertEqual(trace.strip_main_specs(project), {"openspec/specs/a/spec.md": 2})
+            self.assertEqual((specs / "a" / "spec.md").read_text(), STRIPPED)
+            self.assertEqual(trace.strip_main_specs(project), {})
+
+
 if __name__ == "__main__":
     unittest.main()
