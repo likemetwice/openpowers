@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>openpowers ⚡ Make your coding agent prove it</title>
+<meta name="description" content="A spec-first, test-driven flow for coding agents. OpenSpec decides what to build, superpowers decides how, and openpowers blocks each step until the previous one has delivered.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #fbfaf7;
+  --bg-2: #f2efe8;
+  --card: #ffffff;
+  --ink: #17151f;
+  --muted: #5d5a68;
+  --line: #e3dfd6;
+  --accent: #6b4cf6;
+  --accent-2: #e8a400;
+  --ok: #138a4a;
+  --bad: #c8382e;
+  --term-bg: #16141d;
+  --term-ink: #e9e6f2;
+  --term-dim: #8f8aa3;
+  --glow: rgba(107, 76, 246, .18);
+  --shadow: 0 1px 2px rgba(23, 21, 31, .06), 0 8px 24px rgba(23, 21, 31, .06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e0d13;
+    --bg-2: #15131c;
+    --card: #1a1822;
+    --ink: #f1eff7;
+    --muted: #a39fb3;
+    --line: #2b2836;
+    --accent: #9b85ff;
+    --accent-2: #ffc23d;
+    --ok: #4ad58a;
+    --bad: #ff7468;
+    --term-bg: #0a0910;
+    --glow: rgba(155, 133, 255, .22);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .35);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e0d13;
+  --bg-2: #15131c;
+  --card: #1a1822;
+  --ink: #f1eff7;
+  --muted: #a39fb3;
+  --line: #2b2836;
+  --accent: #9b85ff;
+  --accent-2: #ffc23d;
+  --ok: #4ad58a;
+  --bad: #ff7468;
+  --term-bg: #0a0910;
+  --glow: rgba(155, 133, 255, .22);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .35);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, pre, .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+code { font-size: .9em; background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; padding: .05em .35em; }
+
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+@media (max-width: 600px) { .wrap { padding: 0 16px; } }
+
+/* ---------- top bar ---------- */
+.top {
+  position: sticky; top: 0; z-index: 20;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  border-bottom: 1px solid var(--line);
+}
+.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; gap: 16px; }
+.brand { font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+.brand:hover { text-decoration: none; }
+.top nav { display: flex; gap: 20px; font-size: 14px; align-items: center; }
+.top nav a { color: var(--muted); }
+.top nav a:hover { color: var(--ink); text-decoration: none; }
+.gh { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; color: var(--ink) !important; }
+@media (max-width: 600px) { .top nav .hide-sm { display: none; } }
+.bar { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+
+/* ---------- hero ---------- */
+.hero { padding: 96px 0 72px; position: relative; }
+.hero::before {
+  content: ""; position: absolute; inset: -120px 0 auto; height: 520px; z-index: -1;
+  background: radial-gradient(600px 300px at 20% 30%, var(--glow), transparent 70%),
+              radial-gradient(500px 260px at 85% 10%, color-mix(in srgb, var(--accent-2) 18%, transparent), transparent 70%);
+}
+.hero-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; }
+@media (max-width: 880px) { .hero-grid { grid-template-columns: 1fr; } .hero { padding-top: 56px; } }
+.eyebrow { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; color: var(--accent); background: var(--glow); border-radius: 999px; padding: 4px 12px; }
+h1 { font-size: clamp(38px, 6vw, 64px); line-height: 1.04; letter-spacing: -.035em; margin: 20px 0 16px; font-weight: 800; }
+h1 .q { color: var(--muted); }
+h1 .hl { background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lede { font-size: 19px; color: var(--muted); max-width: 34em; margin: 0 0 28px; }
+.cta { display: flex; gap: 12px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 12px; font-weight: 600; font-size: 15px; border: 1px solid var(--line); color: var(--ink); background: var(--card); }
+.btn:hover { text-decoration: none; transform: translateY(-1px); }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn { transition: transform .15s; }
+
+/* ---------- terminal ---------- */
+.term { background: var(--term-bg); color: var(--term-ink); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; border: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.term-head { display: flex; gap: 6px; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.06); align-items: center; }
+.term-head i { width: 10px; height: 10px; border-radius: 50%; background: #3a3647; display: block; }
+.term-head span { margin-left: 8px; font-size: 12px; color: var(--term-dim); font-family: "JetBrains Mono", monospace; }
+.term pre { margin: 0; padding: 16px 18px 18px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; min-height: 1em; }
+.term .p { color: var(--term-dim); }
+.term .ok { color: #4ad58a; }
+.term .err { color: #ff7468; }
+.term .nx { color: #c9b8ff; }
+.term .y { color: #ffc23d; }
+.term .ln { display: block; opacity: 0; transform: translateY(4px); transition: opacity .25s, transform .25s; }
+.term .ln.on { opacity: 1; transform: none; }
+.hero .term pre { min-height: 300px; }
+
+/* ---------- sections ---------- */
+section { padding: 72px 0; }
+.kicker { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin: 0 0 10px; }
+h2 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -.03em; line-height: 1.12; margin: 0 0 14px; font-weight: 800; }
+.sub { color: var(--muted); font-size: 18px; max-width: 40em; margin: 0 0 40px; }
+
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+@media (max-width: 760px) { .trio { grid-template-columns: 1fr; } }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; box-shadow: var(--shadow); }
+.card h3 { margin: 10px 0 6px; font-size: 18px; letter-spacing: -.01em; }
+.card p { margin: 0; color: var(--muted); font-size: 15px; }
+.icon { font-size: 26px; }
+
+/* ---------- flow diagram ---------- */
+.flow { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 28px 20px 22px; box-shadow: var(--shadow); overflow-x: auto; }
+.flow svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.flow .node rect { fill: var(--bg-2); stroke: var(--line); stroke-width: 1.5; transition: fill .4s, stroke .4s; }
+.flow .node text { fill: var(--ink); font: 600 14px Inter, sans-serif; }
+.flow .node.lit rect { fill: var(--glow); stroke: var(--accent); }
+.flow .edge { stroke: var(--line); stroke-width: 2; fill: none; }
+.flow .lbl { fill: var(--muted); font: 500 12px Inter, sans-serif; }
+.flow .gate { fill: var(--accent-2); }
+.flow .pulse { fill: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
+.legend { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 14px; font-size: 13px; color: var(--muted); }
+.legend b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+/* ---------- install ---------- */
+.install { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: s; }
+@media (max-width: 880px) { .install { grid-template-columns: 1fr; } }
+.install .card { display: flex; flex-direction: column; gap: 12px; }
+.install > *, .panes > *, .trio > *, .hero-grid > *, .ev-grid > * { min-width: 0; }
+.install .card::before { counter-increment: s; content: counter(s); width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: var(--ink); color: var(--bg); font-weight: 700; font-size: 14px; }
+.snip { background: var(--term-bg); color: var(--term-ink); border-radius: 10px; padding: 12px 14px; font-size: 12.5px; line-height: 1.65; overflow-x: auto; margin: 0; white-space: pre; }
+.snip .p { color: var(--term-dim); }
+.snip .c { color: var(--term-dim); }
+.deps { list-style: none; padding: 0; margin: 0; font-size: 14px; color: var(--muted); display: grid; gap: 6px; }
+.deps li::before { content: "✓"; color: var(--ok); font-weight: 700; margin-right: 8px; }
+
+/* ---------- steps ---------- */
+.steps { position: relative; }
+.rail { position: absolute; left: 27px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.rail-fill { position: absolute; left: 0; top: 0; width: 100%; height: 0; background: linear-gradient(var(--accent), var(--accent-2)); }
+@media (max-width: 760px) { .rail { left: 19px; } }
+.step { position: relative; padding: 0 0 72px 84px; }
+@media (max-width: 760px) { .step { padding-left: 56px; } }
+.dot { position: absolute; left: 8px; top: 0; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--card); border: 2px solid var(--line); font-weight: 800; font-size: 15px; transition: all .4s; z-index: 1; }
+@media (max-width: 760px) { .dot { left: 0; } }
+.step.seen .dot { border-color: var(--accent); background: var(--accent); color: #fff; box-shadow: 0 0 0 6px var(--glow); }
+.step h3 { font-size: clamp(24px, 3vw, 30px); letter-spacing: -.025em; margin: 2px 0 6px; }
+.step h3 .tag { font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; vertical-align: 6px; margin-left: 8px; white-space: nowrap; }
+.step .what { color: var(--muted); font-size: 17px; max-width: 42em; margin: 0 0 22px; }
+.say { display: inline-flex; gap: 10px; align-items: center; background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; font-size: 14px; margin-bottom: 22px; }
+.say span:first-child { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.panes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 880px) { .panes { grid-template-columns: 1fr; } }
+.pane-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.file { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
+.file-head { padding: 10px 14px; border-bottom: 1px solid var(--line); font: 600 12.5px "JetBrains Mono", monospace; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.file pre { margin: 0; padding: 14px 16px; font-size: 12.5px; line-height: 1.7; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+.file .h { color: var(--accent); font-weight: 600; }
+.file .id { color: var(--accent-2); font-weight: 600; }
+.file .dim { color: var(--muted); }
+.file mark { background: var(--glow); color: inherit; border-radius: 4px; padding: 0 3px; }
+.checks { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; font-size: 14.5px; }
+.checks li { display: grid; grid-template-columns: 22px 1fr; gap: 6px; align-items: start; }
+.checks li::before { content: ""; width: 16px; height: 16px; margin-top: 3px; border-radius: 5px; border: 2px solid var(--line); transition: all .3s; }
+.step.seen .checks li::before { border-color: var(--ok); background: var(--ok); box-shadow: inset 0 0 0 2px var(--card); }
+.phase { font: 700 11px "JetBrains Mono", monospace; color: var(--accent); background: var(--glow); padding: 2px 8px; border-radius: 6px; margin-right: 6px; }
+.gate-box { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 16px 4px; box-shadow: var(--shadow); }
+.step .term pre { font-size: 12.5px; min-height: 0; }
+.loop-note { margin-top: 16px; display: flex; gap: 10px; align-items: center; font-size: 14px; color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 14px; }
+
+/* ---------- evidence ---------- */
+.ev-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
+@media (max-width: 880px) { .ev-grid { grid-template-columns: 1fr; } }
+.points { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
+.points li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; }
+.points .icon { font-size: 22px; }
+.points b { display: block; }
+.points span { color: var(--muted); font-size: 15px; }
+
+/* ---------- footer ---------- */
+.final { text-align: center; padding: 96px 0; }
+.final h2 { margin-bottom: 12px; }
+.final .cta { justify-content: center; margin-top: 24px; }
+footer { border-top: 1px solid var(--line); padding: 28px 0; color: var(--muted); font-size: 14px; }
+footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+/* ---------- reveal ---------- */
+.reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); }
+.reveal.in { opacity: 1; transform: none; }
+.reveal.d1 { transition-delay: .08s; } .reveal.d2 { transition-delay: .16s; } .reveal.d3 { transition-delay: .24s; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal, .term .ln { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .flow .pulse { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">openpowers ⚡</a>
+    <nav>
+      <a class="hide-sm" href="#how">How it works</a>
+      <a class="hide-sm" href="#install">Install</a>
+      <a class="hide-sm" href="#steps">The steps</a>
+      <a class="hide-sm" href="walkthrough.html">Walkthrough</a>
+      <a class="gh" href="https://github.com/likemetwice/openpowers">GitHub ↗</a>
+    </nav>
+  </div>
+  <div class="bar" id="bar"></div>
+</header>
+
+<main>
+<!-- ================= HERO ================= -->
+<div class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow reveal">🚦 Evidence gates for coding agents</span>
+      <h1 class="reveal d1"><span class="q">Your agent says “done”.</span><br><span class="hl">openpowers makes it prove it.</span></h1>
+      <p class="lede reveal d2">A spec-first, test-driven flow for coding agents. <a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a> decides <b>what</b> to build, <a href="https://github.com/obra/superpowers">superpowers</a> decides <b>how</b>. Both run untouched. openpowers sits between them and blocks each step until the previous one has actually delivered.</p>
+      <div class="cta reveal d3">
+        <a class="btn primary" href="walkthrough.html">▶ Watch the walkthrough</a>
+        <a class="btn" href="#install">Get started →</a>
+      </div>
+    </div>
+    <div class="term reveal d2" aria-label="Example gate output">
+      <div class="term-head"><i></i><i></i><i></i><span>~/todo-app</span></div>
+      <pre id="hero-term" data-loop="1"><span class="ln"><span class="p">$</span> openpowers propose --change add-csv-export --post</span><span class="ln err">error: specs/export/spec.md: ADDED Requirement 'Done column' has no `Traces:` line</span><span class="ln err">error: D9 from grill.md is not traced by any Requirement</span><span class="ln">propose --post <span class="err">failed</span></span><span class="ln"> </span><span class="ln p"># the agent fixes the spec, then runs it again</span><span class="ln"><span class="p">$</span> openpowers propose --change add-csv-export --post</span><span class="ln">propose --post <span class="ok">passed</span>; evidence .openpowers/evidence/add-csv-export/propose.json</span><span class="ln nx">next: openpowers spec-review --change add-csv-export --pre</span></pre>
+    </div>
+  </div>
+</div>
+
+<!-- ================= HOW ================= -->
+<section id="how">
+  <div class="wrap">
+    <p class="kicker reveal">How it works</p>
+    <h2 class="reveal">Two great frameworks. One honest pipeline.</h2>
+    <p class="sub reveal">Agents are fluent at sounding finished. openpowers doesn’t read their summaries. It reads the files they left behind and checks them with plain, deterministic scripts.</p>
+    <div class="trio">
+      <div class="card reveal"><div class="icon">📐</div><h3>OpenSpec: the what</h3><p>Proposal, delta specs with requirements and scenarios, design. Archived into your living specs when the change ships.</p></div>
+      <div class="card reveal d1"><div class="icon">🦸</div><h3>superpowers: the how</h3><p>A test-first plan, then subagent-driven development: one fresh subagent per task, every task reviewed.</p></div>
+      <div class="card reveal d2"><div class="icon">🚦</div><h3>openpowers: the proof</h3><p>A <code>--pre</code> and <code>--post</code> gate around every step. No pass, no next step. Every pass leaves a JSON evidence record.</p></div>
+    </div>
+
+    <div class="flow reveal" style="margin-top:40px" aria-label="The openpowers flow">
+      <svg id="flow" viewBox="0 0 1000 230" role="img">
+        <title>grill, propose, spec-review (loops through update-change until PASS), plan, apply, archive</title>
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker>
+        </defs>
+        <!-- edges -->
+        <path class="edge" id="e-main" d="M110 80 H890" />
+        <path class="edge" d="M110 80 H150" marker-end="url(#arr)"/>
+        <path class="edge" d="M260 80 H300" marker-end="url(#arr)"/>
+        <path class="edge" d="M430 80 H470" marker-end="url(#arr)"/>
+        <path class="edge" d="M570 80 H610" marker-end="url(#arr)"/>
+        <path class="edge" d="M710 80 H750" marker-end="url(#arr)"/>
+        <path class="edge" d="M850 80 H880" marker-end="url(#arr)"/>
+        <path class="edge" d="M340 104 C 340 170, 300 170, 300 176" marker-end="url(#arr)"/>
+        <path class="edge" d="M390 176 C 390 150, 390 130, 390 108" marker-end="url(#arr)"/>
+        <text class="lbl" x="232" y="150">changes</text>
+        <text class="lbl" x="400" y="150">re-review</text>
+        <text class="lbl" x="440" y="70">PASS</text>
+        <!-- gates -->
+        <g class="gates">
+          <circle class="gate" cx="130" cy="80" r="5"/><circle class="gate" cx="280" cy="80" r="5"/><circle class="gate" cx="450" cy="80" r="5"/>
+          <circle class="gate" cx="590" cy="80" r="5"/><circle class="gate" cx="730" cy="80" r="5"/><circle class="gate" cx="866" cy="80" r="5"/>
+        </g>
+        <!-- nodes -->
+        <g class="node" data-i="0"><rect x="20" y="56" width="90" height="48" rx="12"/><text x="65" y="85" text-anchor="middle">grill</text></g>
+        <g class="node" data-i="1"><rect x="160" y="56" width="100" height="48" rx="12"/><text x="210" y="85" text-anchor="middle">propose</text></g>
+        <g class="node" data-i="2"><rect x="310" y="56" width="120" height="48" rx="12"/><text x="370" y="85" text-anchor="middle">spec-review</text></g>
+        <g class="node" data-i="3"><rect x="270" y="178" width="160" height="44" rx="12"/><text x="350" y="205" text-anchor="middle">update-change</text></g>
+        <g class="node" data-i="4"><rect x="480" y="56" width="90" height="48" rx="12"/><text x="525" y="85" text-anchor="middle">plan</text></g>
+        <g class="node" data-i="5"><rect x="620" y="56" width="90" height="48" rx="12"/><text x="665" y="85" text-anchor="middle">apply</text></g>
+        <g class="node" data-i="6"><rect x="760" y="56" width="90" height="48" rx="12"/><text x="805" y="85" text-anchor="middle">archive</text></g>
+        <g class="node" data-i="7"><rect x="890" y="56" width="90" height="48" rx="12"/><text x="935" y="85" text-anchor="middle">your PR 🎉</text></g>
+        <circle class="pulse" id="pulse" r="6" cx="65" cy="80"/>
+      </svg>
+      <div class="legend"><span><b style="background:var(--accent-2)"></b>evidence gate</span><span><b style="background:var(--glow);border:1px solid var(--accent)"></b>step: ends at your review</span><span>Nothing chains automatically. You start every step.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= INSTALL ================= -->
+<section id="install" style="background:var(--bg-2);border-block:1px solid var(--line)">
+  <div class="wrap">
+    <p class="kicker reveal">Step 0 · Install</p>
+    <h2 class="reveal">Three commands to a gated project.</h2>
+    <p class="sub reveal">openpowers is a tiny Python CLI (stdlib only) plus thin skills for <a href="https://opencode.ai">opencode</a>. It installs nothing behind your back: <code>init</code> checks your toolbox and tells you exactly what is missing.</p>
+    <div class="install">
+      <div class="card reveal">
+        <h3>Bring the toolbox</h3>
+        <ul class="deps">
+          <li><a href="https://opencode.ai">opencode</a>, the harness</li>
+          <li>Node.js (<code>npx</code>) and Python 3</li>
+          <li>OpenSpec CLI</li>
+          <li>superpowers plugin in <code>opencode.json</code></li>
+          <li><code>grilling</code> skill from <a href="https://github.com/mattpocock/skills">mattpocock/skills</a></li>
+        </ul>
+<pre class="snip"><span class="p">$</span> npm install -g @fission-ai/openspec</pre>
+<pre class="snip"><span class="c">// opencode.json</span>
+{ "plugin": ["superpowers@git+https://github.com/obra/superpowers.git"] }</pre>
+      </div>
+      <div class="card reveal d1">
+        <h3>Clone and link</h3>
+        <p>Like OpenSpec, the CLI lives in one clone and updates with <code>git pull</code>. Nothing of it is copied into your projects.</p>
+<pre class="snip"><span class="p">$</span> git clone https://github.com/likemetwice/openpowers ~/openpowers
+<span class="p">$</span> ln -s ~/openpowers/bin/openpowers ~/.local/bin/openpowers</pre>
+      </div>
+      <div class="card reveal d2">
+        <h3>Init your project</h3>
+        <p>Checks every dependency, runs <code>openspec init</code> if needed, generates the <code>openpowers</code> schema, and installs the skills and the <code>spec-reviewer</code> agent.</p>
+<pre class="snip"><span class="p">$</span> cd my-project
+<span class="p">$</span> openpowers init
+<span class="c">ok: openspec /opt/homebrew/bin/openspec</span>
+<span class="c">ok: superpowers opencode.json</span>
+<span class="c">ok: grilling ~/.agents/skills/grilling</span>
+<span class="c">ok: openspec initialized for opencode</span>
+<span class="c">ok: schema openpowers …</span>
+<span class="c">ok: agents spec-reviewer in opencode.json</span>
+<span class="c">ok: skills openpowers-apply, … in .opencode/skills</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= STEPS ================= -->
+<section id="steps">
+  <div class="wrap">
+    <p class="kicker reveal">The flow, step by step</p>
+    <h2 class="reveal">Follow one change from idea to PR.</h2>
+    <p class="sub reveal">Our example change is <code>add-csv-export</code> for a small todo CLI. Each step is a skill you ask your agent to run. Each step is wrapped in two gates and ends with you reviewing the result.</p>
+
+    <div class="steps" id="steps-list">
+      <div class="rail"><div class="rail-fill" id="rail-fill"></div></div>
+
+      <!-- 1 GRILL -->
+      <article class="step" id="s-grill">
+        <div class="dot">1</div>
+        <h3 class="reveal">grill <span class="tag">your session · grilling skill</span></h3>
+        <p class="what reveal">Before a single spec line exists, the agent interviews you, one hard question at a time, until nothing is left to guess. Every answer becomes a numbered decision. Those IDs follow the change all the way to archive.</p>
+        <div class="say reveal"><span>You say</span><span class="mono">use openpowers-grill for add-csv-export</span></div>
+        <div class="panes">
+          <div class="reveal">
+            <p class="pane-title">📄 You get</p>
+            <div class="file"><div class="file-head"><span>openspec/changes/add-csv-export/grill.md</span></div>
+<pre><span class="h">## Request</span>
+Export my todos (todos.json) as CSV.
+
+<span class="h">## Decisions</span>
+- <span class="id">D2</span>: `todo export --csv` prints CSV to stdout.
+- <span class="id">D3</span>: Columns are exactly `id,title,done`.
+- <span class="id">D9</span>: `done` is written as `true` or `false`.
+- <span class="id">D11</span>: An empty list prints only the header.
+
+<span class="h">## Out of scope</span>
+- <span class="id">X1</span>: Filtering and custom columns.
+
+<span class="h">## Constraints</span>
+- <span class="id">C1</span>: Python standard library only.</pre></div>
+          </div>
+          <div class="reveal d1">
+            <p class="pane-title">🚦 Gates</p>
+            <div class="gate-box">
+              <ul class="checks">
+                <li><span><span class="phase">--pre</span>project is initialized; creates the change on the <code>openpowers</code> schema</span></li>
+                <li><span><span class="phase">--post</span><code>grill.md</code> has all four sections</span></li>
+                <li><span><span class="phase">--post</span>every item is a well-formed <code>- D&lt;n&gt;: text</code> line</span></li>
+              </ul>
+            </div>
+            <div class="term" style="margin-top:14px"><pre data-type><span class="ln"><span class="p">$</span> openpowers grill --change add-csv-export --post</span><span class="ln">grill --post <span class="ok">passed</span>; evidence …/grill.json</span></pre></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2 PROPOSE -->
+      <article class="step" id="s-propose">
+        <div class="dot">2</div>
+        <h3 class="reveal">propose <span class="tag">OpenSpec · openspec-propose</span></h3>
+        <p class="what reveal">OpenSpec writes the proposal, delta specs and design, exactly as it always does. The generated <code>openpowers</code> schema adds one rule: every Requirement ends its description with a <code>Traces:</code> line naming the decisions it implements.</p>
+        <div class="say reveal"><span>You say</span><span class="mono">use openpowers-propose for add-csv-export</span></div>
+        <div class="panes">
+          <div class="reveal">
+            <p class="pane-title">📄 You get</p>
+            <div class="file"><div class="file-head"><span>specs/todo-export/spec.md</span><span>+ proposal.md, design.md</span></div>
+<pre><span class="h">## ADDED Requirements</span>
+
+<span class="h">### Requirement: Done column encoding</span>
+The `done` column SHALL be written as
+`true` or `false`.
+
+<mark>Traces: <span class="id">D9</span></mark>
+
+<span class="h">#### Scenario: Finished todo</span>
+- **WHEN** a todo has `"done": true`
+- **THEN** its row ends with `,true`</pre></div>
+          </div>
+          <div class="reveal d1">
+            <p class="pane-title">🚦 Gates</p>
+            <div class="gate-box">
+              <ul class="checks">
+                <li><span><span class="phase">--pre</span>grill passed, and <code>grill.md</code> still passes now</span></li>
+                <li><span><span class="phase">--post</span>every artifact is done and <code>openspec validate</code> is clean</span></li>
+                <li><span><span class="phase">--post</span>every Requirement has exactly one <code>Traces:</code> line, in the right place</span></li>
+                <li><span><span class="phase">--post</span>no invented IDs, and no decision left untraced</span></li>
+              </ul>
+            </div>
+            <div class="term" style="margin-top:14px"><pre data-type><span class="ln"><span class="p">$</span> openpowers propose --change add-csv-export --post</span><span class="ln err">error: D11 from grill.md is not traced by any Requirement</span><span class="ln">propose --post <span class="err">failed</span></span></pre></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3 SPEC-REVIEW -->
+      <article class="step" id="s-review">
+        <div class="dot">3</div>
+        <h3 class="reveal">spec-review <span class="tag">fresh subagent · spec-reviewer</span></h3>
+        <p class="what reveal">A script has already checked coverage. Now a <b>clean-context</b> <code>spec-reviewer</code> subagent checks meaning: does each requirement say what the decision says? Could a builder implement it without asking? It may write only one file. You read a short report, not the whole spec.</p>
+        <div class="say reveal"><span>You say</span><span class="mono">use openpowers-spec-review for add-csv-export</span></div>
+        <div class="panes">
+          <div class="reveal">
+            <p class="pane-title">📄 You get</p>
+            <div class="file"><div class="file-head"><span>openspec/changes/add-csv-export/spec-review.md</span></div>
+<pre><span class="h">## Verdict</span>
+CHANGES_REQUIRED
+
+<span class="h">## Findings</span>
+- <span class="id">F1</span>: [<span class="id">D9</span>] The spec writes `done` as `1`/`0`,
+  but D9 says `true`/`false`.
+
+<span class="h">## Questions</span>
+- <span class="id">Q1</span>: Should titles keep leading spaces?</pre></div>
+          </div>
+          <div class="reveal d1">
+            <p class="pane-title">🚦 Gates</p>
+            <div class="gate-box">
+              <ul class="checks">
+                <li><span><span class="phase">--pre</span>propose passed and the change still passes every check</span></li>
+                <li><span><span class="phase">--pre</span>writes the reviewer's brief: traceability table + superpowers builder check</span></li>
+                <li><span><span class="phase">--post</span>report format: verdict, <code>F&lt;n&gt;</code> findings tied to an ID, <code>Q&lt;n&gt;</code> questions</span></li>
+                <li><span><span class="phase">--post</span><code>PASS</code> only with zero findings; hashes of every reviewed file recorded</span></li>
+              </ul>
+            </div>
+            <div class="term" style="margin-top:14px"><pre data-type><span class="ln"><span class="p">$</span> openpowers spec-review --change add-csv-export --post</span><span class="ln">spec-review --post <span class="ok">passed</span>; evidence …/spec-review.json</span><span class="ln y">verdict: CHANGES_REQUIRED</span><span class="ln nx">next: openpowers update-change --change add-csv-export --pre</span></pre></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 4 UPDATE-CHANGE -->
+      <article class="step" id="s-update">
+        <div class="dot">4</div>
+        <h3 class="reveal">update-change <span class="tag">you decide · openspec-update-change</span></h3>
+        <p class="what reveal">Only you can close a finding or a question. Every answer becomes a new decision that names the review item it settles. OpenSpec updates the change, and the loop returns to spec-review until the verdict is <code>PASS</code>. The agent never invents answers: no reply means no edit.</p>
+        <div class="say reveal"><span>You say</span><span class="mono">use openpowers-update-change for add-csv-export</span></div>
+        <div class="panes">
+          <div class="reveal">
+            <p class="pane-title">📄 You get</p>
+            <div class="file"><div class="file-head"><span>grill.md (appended)</span><span>+ updated specs</span></div>
+<pre><span class="h">## Decisions</span>
+<span class="dim">…</span>
+- <span class="id">D14</span>: Accept F1: `done` is `true`/`false`. <mark>(<span class="id">F1</span>)</mark>
+- <span class="id">D15</span>: Keep titles byte-for-byte. <mark>(<span class="id">Q1</span>)</mark></pre></div>
+            <div class="loop-note">🔁 Back to <b>spec-review</b>, with a fresh reviewer, until it says <code>PASS</code>.</div>
+          </div>
+          <div class="reveal d1">
+            <p class="pane-title">🚦 Gates</p>
+            <div class="gate-box">
+              <ul class="checks">
+                <li><span><span class="phase">--pre</span>the latest review asked for changes, and nothing it reviewed has changed since</span></li>
+                <li><span><span class="phase">--post</span>the change is complete, valid and fully traced again</span></li>
+                <li><span><span class="phase">--post</span>every new decision ends with the <code>(F&lt;n&gt;)</code> or <code>(Q&lt;n&gt;)</code> it answers</span></li>
+              </ul>
+            </div>
+            <div class="term" style="margin-top:14px"><pre data-type><span class="ln"><span class="p">$</span> openpowers update-change --change add-csv-export --post</span><span class="ln">update-change --post <span class="ok">passed</span></span><span class="ln nx">next: openpowers spec-review --change add-csv-export --pre</span></pre></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 5 PLAN -->
+      <article class="step" id="s-plan">
+        <div class="dot">5</div>
+        <h3 class="reveal">plan <span class="tag">superpowers · writing-plans</span></h3>
+        <p class="what reveal">superpowers writes its usual bite-sized, test-first plan from the reviewed specs. openpowers asks for three extra lines: where the spec lives, the one command that runs your tests, and which Requirements each task implements.</p>
+        <div class="say reveal"><span>You say</span><span class="mono">use openpowers-plan for add-csv-export</span></div>
+        <div class="panes">
+          <div class="reveal">
+            <p class="pane-title">📄 You get</p>
+            <div class="file"><div class="file-head"><span>openspec/changes/add-csv-export/plan.md</span></div>
+<pre><span class="h"># Add CSV Export Implementation Plan</span>
+
+<mark>**Spec:** `openspec/changes/add-csv-export/`</mark>
+<mark>**Test command:** `python3 -m unittest`</mark>
+
+<span class="h">### Task 2: Write todos as CSV</span>
+<mark>**Requirements:** CSV columns and header; Done column encoding</mark>
+
+- [ ] Step 1: Write the failing test
+- [ ] Step 2: Run it and watch it fail
+<span class="dim">…</span></pre></div>
+          </div>
+          <div class="reveal d1">
+            <p class="pane-title">🚦 Gates</p>
+            <div class="gate-box">
+              <ul class="checks">
+                <li><span><span class="phase">--pre</span>the latest review is <code>PASS</code> and still describes the current files</span></li>
+                <li><span><span class="phase">--post</span><code>plan.md</code> points at this change and names a test command</span></li>
+                <li><span><span class="phase">--post</span>every task has one <code>Requirements</code> line; every Requirement reaches a task</span></li>
+                <li><span><span class="phase">--post</span>the specs were not touched while planning</span></li>
+              </ul>
+            </div>
+            <div class="term" style="margin-top:14px"><pre data-type><span class="ln"><span class="p">$</span> openpowers plan --change add-csv-export --post</span><span class="ln">plan --post <span class="ok">passed</span>; evidence …/plan.json</span><span class="ln nx">next: openpowers apply --change add-csv-export --pre</span></pre></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 6 APPLY -->
+      <article class="step" id="s-apply">
+        <div class="dot">6</div>
+        <h3 class="reveal">apply <span class="tag">superpowers · subagent-driven-development</span></h3>
+        <p class="what reveal">One fresh subagent per task, test first, then a review of every task and a final review of the whole branch. It all happens on your feature branch. The proof is SDD's own ledger, plus your test suite running green.</p>
+        <div class="say reveal"><span>You say</span><span class="mono">use openpowers-apply for add-csv-export</span></div>
+        <div class="panes">
+          <div class="reveal">
+            <p class="pane-title">📄 You get</p>
+            <div class="file"><div class="file-head"><span>commits + apply-ledger.md</span></div>
+<pre><span class="dim"># SDD ledger: plan.md</span>
+
+Task 1: complete (commits <span class="id">7fae59c</span>..<span class="id">a41c2d0</span>, review clean)
+Task 2: complete (commits <span class="id">a41c2d0</span>..<span class="id">c03be91</span>, review clean)
+Task 3: complete (commits <span class="id">c03be91</span>..<span class="id">d5e7f12</span>, review clean)
+Task 4: complete (commits <span class="id">d5e7f12</span>..<span class="id">e8872a4</span>, review clean)</pre></div>
+          </div>
+          <div class="reveal d1">
+            <p class="pane-title">🚦 Gates</p>
+            <div class="gate-box">
+              <ul class="checks">
+                <li><span><span class="phase">--pre</span>a fresh plan of a passing review, on a feature branch (never <code>main</code>)</span></li>
+                <li><span><span class="phase">--post</span>every plan task is <code>complete</code> in the ledger</span></li>
+                <li><span><span class="phase">--post</span>every listed commit is really in the history of <code>HEAD</code></span></li>
+                <li><span><span class="phase">--post</span>the plan's test command exits 0</span></li>
+              </ul>
+            </div>
+            <div class="term" style="margin-top:14px"><pre data-type><span class="ln"><span class="p">$</span> openpowers apply --change add-csv-export --post</span><span class="ln p">Ran 20 tests in 0.412s · OK</span><span class="ln">apply --post <span class="ok">passed</span>; evidence …/apply.json</span><span class="ln nx">next: openpowers archive --change add-csv-export --pre</span></pre></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 7 ARCHIVE -->
+      <article class="step" id="s-archive" style="padding-bottom:0">
+        <div class="dot">7</div>
+        <h3 class="reveal">archive <span class="tag">OpenSpec · openspec-archive-change</span></h3>
+        <p class="what reveal">OpenSpec merges the delta into your living specs and moves the change, with its grill, review, plan and ledger, into the archive. openpowers then removes the <code>Traces:</code> lines from the main specs, because decision IDs only mean something inside their own change. The archive keeps them. You commit and open the PR.</p>
+        <div class="say reveal"><span>You say</span><span class="mono">use openpowers-archive for add-csv-export</span></div>
+        <div class="panes">
+          <div class="reveal">
+            <p class="pane-title">📄 You get</p>
+            <div class="file"><div class="file-head"><span>openspec/</span></div>
+<pre>specs/todo-export/spec.md        <span class="dim">← living spec, clean</span>
+changes/archive/2026-12-03-add-csv-export/
+  grill.md  spec-review.md  plan.md
+  apply-ledger.md  proposal.md  design.md
+  specs/                         <span class="dim">← Traces kept</span></pre></div>
+          </div>
+          <div class="reveal d1">
+            <p class="pane-title">🚦 Gates</p>
+            <div class="gate-box">
+              <ul class="checks">
+                <li><span><span class="phase">--pre</span>review, plan and apply are all still fresh</span></li>
+                <li><span><span class="phase">--post</span>the change moved to the archive with every openpowers file</span></li>
+                <li><span><span class="phase">--post</span>no <code>Traces:</code> line left in the main specs</span></li>
+              </ul>
+            </div>
+            <div class="term" style="margin-top:14px"><pre data-type><span class="ln"><span class="p">$</span> openpowers archive --change add-csv-export --post</span><span class="ln">archive --post <span class="ok">passed</span>; evidence …/archive.json</span><span class="ln ok">ok: removed 12 `Traces:` lines from openspec/specs/todo-export/spec.md</span><span class="ln nx">next: review the main specs and open the pull request</span></pre></div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= EVIDENCE ================= -->
+<section style="background:var(--bg-2);border-block:1px solid var(--line)">
+  <div class="wrap ev-grid">
+    <div>
+      <p class="kicker reveal">Evidence, not vibes</p>
+      <h2 class="reveal">Gates recompute. They never trust.</h2>
+      <ul class="points">
+        <li class="reveal"><span class="icon">🔒</span><div><b>Hashes catch quiet edits</b><span>Every passing gate records the sha256 of the files it checked. Touch a reviewed spec, and the next step refuses to start.</span></div></li>
+        <li class="reveal d1"><span class="icon">🧮</span><div><b>Verdicts come from the files</b><span>The gate re-reads <code>spec-review.md</code>, re-runs your tests, re-checks git history. An agent can't pass a step by editing a JSON file.</span></div></li>
+        <li class="reveal d2"><span class="icon">📏</span><div><b>Every instruction has a check</b><span>When openpowers tells an agent to do something, a script verifies that it's actually there, in the right format and in every place it should be.</span></div></li>
+        <li class="reveal d3"><span class="icon">🧩</span><div><b>Zero forks</b><span>OpenSpec and superpowers stay stock and update on their own. Changes that don't use the <code>openpowers</code> schema work exactly as before.</span></div></li>
+      </ul>
+    </div>
+    <div class="file reveal d1"><div class="file-head"><span>.openpowers/evidence/add-csv-export/apply.json</span></div>
+<pre>{
+  "step": "apply",
+  "change": "add-csv-export",
+  "pass": <span class="id">true</span>,
+  "problems": [],
+  "files": {
+    "openspec/changes/add-csv-export/plan.md": "<span class="dim">9c1f…e04a</span>",
+    "openspec/changes/add-csv-export/apply-ledger.md": "<span class="dim">41b7…7d2c</span>"
+  },
+  "checked_at": "2026-12-03T10:42:17+00:00",
+  "tests": { "command": "python3 -m unittest", "exit": <span class="id">0</span> }
+}</pre></div>
+  </div>
+</section>
+
+<!-- ================= FINAL ================= -->
+<section class="final">
+  <div class="wrap">
+    <h2 class="reveal">Stop taking “done” for an answer.</h2>
+    <p class="sub reveal" style="margin:0 auto">Every step stops for your review. Nothing runs on autopilot.</p>
+    <div class="cta reveal">
+      <a class="btn primary" href="#install">Install openpowers</a>
+      <a class="btn" href="https://github.com/likemetwice/openpowers">Star on GitHub ⭐</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>openpowers: built on <a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a> and <a href="https://github.com/obra/superpowers">superpowers</a>.</span>
+    <a href="https://github.com/likemetwice/openpowers/tree/main/docs/adr">Architecture decisions ↗</a>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Type the lines of a terminal one by one.
+  function play(pre, done) {
+    var lines = pre.querySelectorAll(".ln");
+    lines.forEach(function (l) { l.classList.remove("on"); });
+    var i = 0;
+    (function next() {
+      if (i >= lines.length) { if (done) done(); return; }
+      lines[i++].classList.add("on");
+      setTimeout(next, reduce ? 0 : 420);
+    })();
+  }
+
+  if (!("IntersectionObserver" in window) || reduce) {
+    document.querySelectorAll(".reveal").forEach(function (el) { el.classList.add("in"); });
+    document.querySelectorAll(".step").forEach(function (el) { el.classList.add("seen"); });
+    document.querySelectorAll(".term .ln").forEach(function (el) { el.classList.add("on"); });
+  } else {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        e.target.classList.add("in");
+        io.unobserve(e.target);
+      });
+    }, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" });
+    document.querySelectorAll(".reveal").forEach(function (el) { io.observe(el); });
+
+    var stepIO = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        e.target.classList.add("seen");
+        e.target.querySelectorAll("pre[data-type]").forEach(function (p) { setTimeout(function () { play(p); }, 500); });
+        stepIO.unobserve(e.target);
+      });
+    }, { threshold: 0.35 });
+    document.querySelectorAll(".step").forEach(function (el) { stepIO.observe(el); });
+
+    // Hero terminal loops.
+    var hero = document.getElementById("hero-term");
+    (function loop() { play(hero, function () { setTimeout(loop, 3200); }); })();
+  }
+
+  // Scroll progress bar and the steps rail.
+  var bar = document.getElementById("bar");
+  var list = document.getElementById("steps-list");
+  var fill = document.getElementById("rail-fill");
+  function onScroll() {
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + "%";
+    var r = list.getBoundingClientRect();
+    var p = (window.innerHeight * 0.55 - r.top) / r.height;
+    fill.style.height = Math.max(0, Math.min(1, p)) * 100 + "%";
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll);
+  onScroll();
+
+  // Flow diagram: a pulse walks the steps, looping through update-change once.
+  if (!reduce) {
+    var nodes = document.querySelectorAll("#flow .node");
+    var pulse = document.getElementById("pulse");
+    var path = [[65, 80, 0], [210, 80, 1], [370, 80, 2], [350, 200, 3], [370, 80, 2], [525, 80, 4], [665, 80, 5], [805, 80, 6], [935, 80, 7]];
+    var k = 0, from = path[0], t0 = null;
+    function frame(ts) {
+      if (t0 === null) t0 = ts;
+      var to = path[(k + 1) % path.length];
+      var t = Math.min(1, (ts - t0) / 700);
+      var e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      pulse.setAttribute("cx", from[0] + (to[0] - from[0]) * e);
+      pulse.setAttribute("cy", from[1] + (to[1] - from[1]) * e);
+      if (t === 1) {
+        k = (k + 1) % path.length;
+        nodes.forEach(function (n) { n.classList.toggle("lit", +n.dataset.i === to[2]); });
+        from = to; t0 = ts + (k === 0 ? 900 : 350);
+        if (k === path.length - 1) { from = path[0]; }
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
+</body>
+</html>

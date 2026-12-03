@@ -1,0 +1,1304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>openpowers tutorial</title>
+<meta name="description" content="A hands-on tutorial: drive a coding agent through openpowers yourself. Drag prompts into opencode, answer its questions, open the files it writes and find out why a gate failed.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/*
+  VOICE: a calm, hands-on tutorial: one thing at a time, nothing moves until you do.
+  IDEA: a real IDE with opencode docked on the right; a quest bar tells you what to do next.
+  PICTURE: the IDE itself fills the screen.
+  COLOUR and TYPE: dark editor, light page chrome; Inter for words, JetBrains Mono for code.
+  LAYOUT: quest bar on top; explorer | editor | opencode; stacks below 900px.
+*/
+:root {
+  --bg: #f4f2ed; --panel: #fff; --ink: #17151f; --muted: #5d5a68; --line: #e1ddd3;
+  --accent: #6b4cf6; --ok: #138a4a; --bad: #c8382e; --warn: #9a6400; --soft: #efecf9;
+  --shadow: 0 1px 2px rgba(23,21,31,.06), 0 10px 30px rgba(23,21,31,.08);
+  --ide: #14121b; --ide-2: #1b1924; --ide-3: #24212f; --ide-line: #2e2a3b;
+  --ide-ink: #e6e3f0; --ide-dim: #8a85a0; --ide-acc: #b6a5ff; --ide-id: #ffc85a; --ide-ok: #5be09a; --ide-bad: #ff7b70;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d0c12; --panel: #17151f; --ink: #f1eff7; --muted: #a39fb3; --line: #2b2836;
+    --accent: #9b85ff; --ok: #4ad58a; --bad: #ff7468; --warn: #ffcd5a; --soft: #221e33;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
+    --ide: #0a0910; --ide-2: #111019; --ide-3: #1a1824;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d0c12; --panel: #17151f; --ink: #f1eff7; --muted: #a39fb3; --line: #2b2836;
+  --accent: #9b85ff; --ok: #4ad58a; --bad: #ff7468; --warn: #ffcd5a; --soft: #221e33;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
+  --ide: #0a0910; --ide-2: #111019; --ide-3: #1a1824;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+a { color: var(--accent); }
+code, .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+code { font-size: .88em; background: var(--soft); border-radius: 5px; padding: .05em .35em; }
+button { font: inherit; }
+
+.app { display: grid; grid-template-rows: auto auto 1fr; height: 100vh; height: 100dvh; gap: 12px; padding: 12px 16px 16px; }
+
+/* ---------- top ---------- */
+.top { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.brand { font-weight: 800; letter-spacing: -.02em; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.steps { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
+.steps::-webkit-scrollbar { display: none; }
+.st { border: 1px solid var(--line); color: var(--muted); font: 600 12.5px Inter, sans-serif; padding: 4px 11px; border-radius: 999px; white-space: nowrap; }
+.st.done { color: var(--ink); }
+.st.done::before { content: "✓ "; color: var(--ok); }
+.st.now { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.st.soon { opacity: .45; }
+.restart { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 8px; padding: 4px 10px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+
+/* ---------- quest bar ---------- */
+.quest { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; box-shadow: var(--shadow); min-height: 74px; }
+.quest .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; background: var(--soft); }
+.quest.task .ic { background: #fff3d6; }
+.quest.win .ic { background: #e6f6ec; }
+.quest .kick { font: 700 11.5px Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.quest.task .kick { color: var(--warn); }
+.quest .msg { font-size: 15.5px; max-width: 78ch; }
+.quest .msg b { font-weight: 700; }
+.quest .fb { font-size: 14px; margin-top: 4px; color: var(--bad); min-height: 0; }
+.quest .fb.good { color: var(--ok); }
+.quest .acts { display: flex; gap: 8px; }
+.btn { border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 9px 16px; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; min-height: 40px; }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn:focus-visible, .card:focus-visible, .tree .file:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.pulse { animation: pulse 1.5s ease infinite; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(107,76,246,.5); } 50% { box-shadow: 0 0 0 8px rgba(107,76,246,0); } }
+.shake { animation: shake .35s ease; }
+@keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+/* ---------- ide ---------- */
+.ide { display: grid; grid-template-columns: 230px minmax(0, 1fr) minmax(340px, 420px); gap: 1px; background: var(--ide-line); border: 1px solid var(--ide-line); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); min-height: 0; }
+.pane { background: var(--ide); color: var(--ide-ink); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.ph { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 34px; flex: none; background: var(--ide-2); border-bottom: 1px solid var(--ide-line); font: 600 11.5px "JetBrains Mono", monospace; color: var(--ide-dim); white-space: nowrap; overflow: hidden; }
+.ph .tab { color: var(--ide-ink); overflow: hidden; text-overflow: ellipsis; }
+.ph .badge { margin-left: auto; font-size: 10.5px; padding: 2px 7px; border-radius: 5px; }
+.badge.new { background: rgba(91,224,154,.15); color: var(--ide-ok); }
+.badge.mod { background: rgba(255,200,90,.15); color: var(--ide-id); }
+
+.tree { overflow: auto; padding: 8px 0; font: 12.5px/1.8 "JetBrains Mono", monospace; flex: 1; }
+.tree .dir { white-space: nowrap; color: var(--ide-dim); padding-right: 10px; }
+.tree .file { display: block; width: 100%; text-align: left; border: 0; background: none; font: inherit; color: var(--ide-ink); cursor: pointer; white-space: nowrap; padding: 0 10px 0 0; border-radius: 0; }
+.tree .file:hover { background: var(--ide-3); }
+.tree .file.active { background: var(--ide-3); box-shadow: inset 2px 0 0 var(--ide-acc); }
+.tree .file.new { color: var(--ide-ok); }
+.tree .file.mod { color: var(--ide-id); }
+.tree .file.new::after, .tree .file.mod::after { content: " ●"; font-size: 9px; }
+.tree .file.hint { animation: glow 1.2s ease infinite; }
+@keyframes glow { 50% { background: rgba(182,165,255,.3); } }
+
+.editor { overflow: auto; flex: 1; padding: 10px 0 40px; font: 13px/1.75 "JetBrains Mono", monospace; }
+.editor .l { display: grid; grid-template-columns: 46px minmax(0, 1fr); white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 16px; transition: background .25s; }
+.editor .l > span:first-child { color: #4b4660; text-align: right; padding-right: 14px; user-select: none; }
+.editor.pick .l { cursor: pointer; }
+.editor.pick .l:hover { background: rgba(182,165,255,.1); }
+.editor .l.found { background: rgba(91,224,154,.16); box-shadow: inset 3px 0 0 var(--ide-ok); }
+.editor .l.wrong { background: rgba(255,123,112,.16); box-shadow: inset 3px 0 0 var(--ide-bad); }
+.editor .l.hint { animation: glow 1.2s ease infinite; }
+.editor .empty { color: var(--ide-dim); padding: 28px; font: 14px/1.6 Inter, sans-serif; max-width: 40ch; }
+.k-h { color: var(--ide-acc); font-weight: 600; }
+.k-id { color: var(--ide-id); font-weight: 600; }
+.k-tr { color: var(--ide-ok); }
+.k-c { color: var(--ide-dim); }
+.k-s { color: #9fd8ff; }
+.caret { display: inline-block; width: 7px; height: 1.15em; background: var(--ide-acc); vertical-align: text-bottom; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.skip { margin-left: auto; border: 1px solid var(--ide-line); background: var(--ide-3); color: var(--ide-ink); font: 600 11px Inter, sans-serif; border-radius: 6px; padding: 3px 9px; cursor: pointer; display: none; }
+.skip.on { display: inline-block; }
+
+/* opencode */
+.oc-h { justify-content: space-between; }
+.oc-h b { color: var(--ide-ink); }
+.oc-h .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ide-ok); display: inline-block; margin-right: 6px; }
+.chat { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; }
+.chat > * { flex: none; }
+.m { max-width: 92%; animation: rise .35s ease both; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.m .who { font: 700 10.5px "JetBrains Mono", monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--ide-dim); margin-bottom: 3px; }
+.m .body { padding: 8px 12px; border-radius: 12px; background: var(--ide-3); line-height: 1.5; }
+.m.you { align-self: flex-end; }
+.m.you .who { text-align: right; color: var(--ide-ok); }
+.m.you .body { background: #1f3b2c; color: #dff7e9; border-bottom-right-radius: 4px; }
+.m.agent .body { border-bottom-left-radius: 4px; }
+.m code { background: rgba(255,255,255,.08); color: inherit; }
+.typing { align-self: flex-start; display: flex; gap: 4px; padding: 10px 12px; background: var(--ide-3); border-radius: 12px; }
+.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--ide-dim); animation: bob 1s infinite; }
+.typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes bob { 50% { transform: translateY(-4px); opacity: .5; } }
+.tool { border: 1px solid var(--ide-line); border-radius: 10px; overflow: hidden; animation: rise .35s ease both; }
+.tool .cmd { padding: 7px 12px; background: var(--ide-2); font: 12px/1.6 "JetBrains Mono", monospace; overflow-wrap: anywhere; }
+.tool .cmd .p { color: var(--ide-ok); }
+.tool .cmd .by { float: right; margin-left: 8px; color: var(--ide-dim); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.tool .out { padding: 6px 12px 8px; font: 12px/1.6 "JetBrains Mono", monospace; color: var(--ide-dim); overflow-wrap: anywhere; }
+.tool .out:empty { display: none; }
+.ok { color: var(--ide-ok); } .err { color: var(--ide-bad); } .nx { color: var(--ide-acc); }
+.gate { border-top: 1px solid #5a4a12; background: #1d1a10; animation: rise .35s ease both; }
+.gate .gh { display: flex; justify-content: space-between; padding: 7px 12px; font: 700 12px "JetBrains Mono", monospace; color: #ffd36b; border-bottom: 1px solid #3b3214; }
+.gate .gh .v.ok { color: var(--ide-ok); } .gate .gh .v.bad { color: var(--ide-bad); }
+.gate .row { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; padding: 7px 12px; border-bottom: 1px solid #2b2616; font-size: 13px; opacity: .35; transition: opacity .3s; }
+.gate .row:last-child { border-bottom: 0; }
+.gate .row.run, .gate .row.ok, .gate .row.bad { opacity: 1; }
+.gate .s { width: 16px; height: 16px; border-radius: 5px; border: 2px solid #4b4220; margin-top: 2px; display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #111; }
+.gate .row.run .s { border-color: #ffd36b; border-top-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+.gate .row.ok .s { background: var(--ide-ok); border-color: var(--ide-ok); }
+.gate .row.ok .s::after { content: "✓"; }
+.gate .row.bad .s { background: var(--ide-bad); border-color: var(--ide-bad); }
+.gate .row.bad .s::after { content: "✕"; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.gate .fl { border: 0; background: none; padding: 0; font: 600 11.5px "JetBrains Mono", monospace; color: var(--ide-acc); cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.gate .fl:hover { text-decoration: underline; }
+.gate .w { color: var(--ide-ink); }
+.gate .d { display: none; font: 12px/1.5 "JetBrains Mono", monospace; color: var(--ide-bad); margin-top: 3px; }
+.gate .row.bad .d { display: block; }
+
+.tray { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px 0; min-height: 0; }
+.tray:empty { padding: 0; }
+.card { touch-action: none; user-select: none; cursor: grab; background: #2a2540; color: var(--ide-ink); border: 1px solid #4a3f7a; border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 1.4; box-shadow: 0 6px 16px rgba(0,0,0,.35); max-width: 100%; }
+.card::before { content: "⠿ "; color: var(--ide-dim); }
+.card.prompt { font-family: "JetBrains Mono", monospace; font-size: 12px; }
+.card.ghost { position: fixed; z-index: 50; pointer-events: none; transform: rotate(-2deg); opacity: .95; }
+.card.lifted { opacity: .3; }
+.composer { flex: none; margin: 10px 14px 14px; display: flex; gap: 8px; align-items: stretch; }
+.drop { flex: 1; min-height: 46px; border: 1.5px dashed #4a4560; border-radius: 10px; padding: 8px 12px; font-size: 13px; color: var(--ide-dim); display: flex; align-items: center; transition: all .2s; overflow-wrap: anywhere; }
+.drop.over { border-color: var(--ide-acc); background: rgba(182,165,255,.1); color: var(--ide-ink); }
+.drop.filled { border-style: solid; color: var(--ide-ink); font-family: "JetBrains Mono", monospace; font-size: 12px; }
+.send { border: 0; border-radius: 10px; background: var(--ide-3); color: var(--ide-dim); padding: 0 14px; font-weight: 700; cursor: default; }
+.send.on { background: var(--ide-acc); color: #1a1530; cursor: pointer; }
+
+@media (max-width: 900px) {
+  .app { height: auto; min-height: 100vh; padding: 10px 16px 16px; }
+  .quest { grid-template-columns: auto 1fr; position: sticky; top: 8px; z-index: 5; }
+  .quest .acts { grid-column: 1 / -1; }
+  .ide { grid-template-columns: 1fr; grid-template-rows: auto 52vh 72vh; }
+  .ide .pane.files { order: 1; } .ide .pane.ed { order: 2; } .ide .pane.oc { order: 3; }
+  .tree { max-height: 150px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m, .tool, .gate { animation: none; }
+  .pulse, .tree .file.hint, .editor .l.hint, .caret { animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <a class="brand" href="index.html">openpowers ⚡</a>
+    <nav class="steps" id="steps" aria-label="Steps"></nav>
+    <button class="restart" id="restart">↺ Restart</button>
+  </header>
+
+  <section class="quest" id="quest" aria-live="polite">
+    <div class="ic" id="q-ic">⚡</div>
+    <div><div class="kick" id="q-kick"></div><div class="msg" id="q-msg"></div><div class="fb" id="q-fb"></div></div>
+    <div class="acts" id="q-acts"></div>
+  </section>
+
+  <main class="ide">
+    <div class="pane files">
+      <div class="ph">EXPLORER · todo-app</div>
+      <div class="tree" id="tree"></div>
+    </div>
+    <div class="pane ed">
+      <div class="ph"><span class="tab" id="tab">no file open</span><span class="badge" id="badge"></span><button class="skip" id="skip">Skip typing ▸▸</button></div>
+      <div class="editor" id="editor"></div>
+    </div>
+    <div class="pane oc">
+      <div class="ph oc-h"><span><span class="dot"></span><b>opencode</b> · openpowers installed</span><span>build</span></div>
+      <div class="chat" id="chat"></div>
+      <div class="tray" id="tray"></div>
+      <div class="composer"><div class="drop" id="drop">Drag a card here</div><button class="send" id="send" disabled>Send ↵</button></div>
+    </div>
+  </main>
+</div>
+
+<!-- ============ file contents ============ -->
+<script type="text/plain" id="f-todos">[
+  {"id": 1, "title": "Buy milk", "done": true},
+  {"id": 2, "title": "Call the bank", "done": false}
+]</script>
+<script type="text/plain" id="f-opencode">{
+  "plugin": ["superpowers@git+https://github.com/obra/superpowers.git"],
+  "agent": {
+    "spec-reviewer": {
+      "mode": "subagent",
+      "prompt": "{file:./.opencode/prompts/spec-reviewer.md}"
+    }
+  }
+}</script>
+<script type="text/plain" id="f-schema"># generated by openpowers init from OpenSpec's spec-driven schema (excerpt)
+name: openpowers
+artifacts:
+  - id: grill                  # added: your decisions come first
+    generates: grill.md
+  - id: proposal
+    requires: [grill]
+  - id: specs
+    instruction: |
+      ...OpenSpec's instruction, unchanged...
+      Every Requirement MUST have exactly one line
+      `Traces: D<n>[, D<n>...]` listing the grill.md
+      decision IDs it implements.
+  - id: design</script>
+<script type="text/plain" id="f-meta">schema: openpowers
+created: 2026-12-03</script>
+<script type="text/plain" id="f-grill">## Request
+
+I want my todo CLI to export todos as CSV.
+
+## Decisions
+
+- D1: `todo export --csv` prints CSV to standard output.
+- D2: Columns are exactly `id,title,done`, after a header row.
+- D3: `done` is written as `true` or `false`.
+- D4: Rows keep the order of todos.json.
+- D5: An empty list prints only the header.
+- D6: A missing or broken todos.json prints an error to stderr and exits 1.
+
+## Out of scope
+
+- X1: Filtering and custom columns.
+
+## Constraints
+
+- C1: Python standard library only.</script>
+<script type="text/plain" id="f-ev-grill">{
+  "step": "grill",
+  "change": "add-csv-export",
+  "pass": true,
+  "problems": [],
+  "files": {
+    "openspec/changes/add-csv-export/grill.md": "sha256:5f0c9e21a7d4…b3d4"
+  },
+  "checked_at": "2026-12-03T10:02:41+00:00"
+}</script>
+<script type="text/plain" id="f-proposal">## Why
+
+Users want their todos in spreadsheets.
+
+## What Changes
+
+- Add `todo export --csv`, printing CSV to stdout.</script>
+<script type="text/plain" id="f-design">## Context
+
+Python standard library only (C1): `argparse`, `csv`, `json`.
+
+## Decisions
+
+Read todos.json once, write rows with `csv.writer`.</script>
+<script type="text/plain" id="f-spec">## ADDED Requirements
+
+### Requirement: CSV export to stdout
+`todo export --csv` SHALL write the todo list as CSV to standard output.
+
+Traces: D1
+
+#### Scenario: Export prints CSV
+- **WHEN** the user runs `todo export --csv`
+- **THEN** CSV is written to stdout
+
+### Requirement: Columns and header
+The CSV SHALL have the columns `id`, `title`, `done`, in that order, after a header row.
+
+Traces: D2
+
+#### Scenario: Header first
+- **WHEN** the export runs
+- **THEN** the first line is `id,title,done`
+
+### Requirement: Done column encoding
+The `done` column SHALL be written as `1` for finished todos and `0` otherwise.
+
+Traces: D3
+
+#### Scenario: Finished todo
+- **WHEN** a todo has `"done": true`
+- **THEN** its row ends with `,1`
+
+### Requirement: Todo order is preserved
+Rows SHALL follow the order of todos in todos.json.
+
+Traces: D4
+
+#### Scenario: Same order
+- **WHEN** todos.json lists A, then B
+- **THEN** the row for A comes before the row for B
+
+### Requirement: Broken source file
+If todos.json is missing or invalid, the command SHALL print an error to stderr, exit 1 and write no CSV.
+
+Traces: D6
+
+#### Scenario: Missing file
+- **WHEN** there is no todos.json
+- **THEN** stderr explains why and the exit code is 1</script>
+<script type="text/plain" id="f-spec-d5">
+
+### Requirement: Empty list outputs only the header
+If todos.json holds an empty list, the export SHALL print only the header row.
+
+Traces: D5
+
+#### Scenario: No todos
+- **WHEN** todos.json is `[]`
+- **THEN** stdout is exactly `id,title,done`</script>
+<script type="text/plain" id="f-todo">import argparse
+import json
+
+
+def load(path="todos.json"):
+    with open(path) as f:
+        return json.load(f)
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="todo")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("list")
+    args = parser.parse_args()
+    if args.cmd == "list":
+        for t in load():
+            print(("[x] " if t["done"] else "[ ] ") + t["title"])
+
+
+if __name__ == "__main__":
+    main()</script>
+<script type="text/plain" id="f-prompt"># Spec review: add-csv-export
+
+You review the openspec change `add-csv-export` against the user's decisions in grill.md.
+
+## Files
+
+- openspec/changes/add-csv-export/grill.md
+- openspec/changes/add-csv-export/proposal.md
+- openspec/changes/add-csv-export/design.md
+- openspec/changes/add-csv-export/specs/todo-export/spec.md
+
+## Traceability
+
+A script already checked that every Requirement cites decisions and every decision is cited.
+Check that each Requirement implements the decisions it cites, exactly.
+
+| Requirement | Traces |
+|---|---|
+| CSV export to stdout | D1 |
+| Columns and header | D2 |
+| Done column encoding | D3 |
+| Todo order is preserved | D4 |
+| Broken source file | D6 |
+| Empty list outputs only the header | D5 |
+
+## Builder check
+
+Could you build this without asking anyone? Every place you would have to guess is a question in spec-review.md.
+
+## Output
+
+Write openspec/changes/add-csv-export/spec-review.md. Do not edit any other file.</script>
+<script type="text/plain" id="f-review1">## Verdict
+
+CHANGES_REQUIRED
+
+## Findings
+
+- F1: [D3] "Done column encoding" writes `1` and `0`, but D3 says `true` or `false`.
+
+## Questions
+
+- Q1: A title can contain a comma or a quote. Should the CSV quote it, or drop those characters?</script>
+<script type="text/plain" id="f-review2">## Verdict
+
+PASS
+
+## Findings
+
+## Questions
+</script>
+<script type="text/plain" id="f-ev-review">{
+  "step": "spec-review",
+  "change": "add-csv-export",
+  "pass": true,
+  "verdict": "CHANGES_REQUIRED",
+  "files": {
+    "openspec/changes/add-csv-export/grill.md": "sha256:5f0c9e21a7d4…b3d4",
+    "openspec/changes/add-csv-export/proposal.md": "sha256:0b7e44c1d2f9…91aa",
+    "openspec/changes/add-csv-export/design.md": "sha256:c3d81f6602be…4e10",
+    "openspec/changes/add-csv-export/specs/todo-export/spec.md": "sha256:a91e3b07d5c8…07c2",
+    "openspec/changes/add-csv-export/spec-review.md": "sha256:7d2a90e1c4f3…5b6e"
+  }
+}</script>
+<script type="text/plain" id="f-spec-d7">
+
+### Requirement: Titles are written as stored
+Titles SHALL be written unchanged, quoted as standard CSV when they hold a comma, a quote or a line break.
+
+Traces: D7
+
+#### Scenario: Comma in a title
+- **WHEN** a todo's title is `Milk, eggs`
+- **THEN** its row holds `"Milk, eggs"`</script>
+<script type="text/plain" id="f-plan"># CSV export: implementation plan
+
+**Spec:** openspec/changes/add-csv-export
+**Test command:** `python3 -m unittest`
+
+### Task 1: Export prints a header and rows
+**Requirements:** CSV export to stdout; Columns and header; Todo order is preserved; Empty list outputs only the header
+
+- [ ] Test: two todos print the header, then their rows in order
+- [ ] Test: `[]` prints only the header
+- [ ] Run the tests and watch them fail
+- [ ] Add `todo export --csv` with `csv.writer`
+- [ ] Run the tests: they pass. Commit
+
+### Task 2: done as true or false
+**Requirements:** Done column encoding
+
+- [ ] Test: a finished todo's row ends with `,true`
+- [ ] Watch it fail, write `str(done).lower()`, watch it pass. Commit
+
+### Task 3: Missing or broken todos.json
+**Requirements:** Broken source file
+
+- [ ] Test: no todos.json prints to stderr, exits 1, prints no CSV
+- [ ] Watch it fail, catch the error, watch it pass. Commit</script>
+<script type="text/plain" id="f-plan-t4">
+
+### Task 4: Titles with commas and quotes
+**Requirements:** Titles are written as stored
+
+- [ ] Test: `Milk, eggs` is written as `"Milk, eggs"`
+- [ ] Run it. `csv.writer` already quotes, so it passes: keep it as a guard. Commit</script>
+<script type="text/plain" id="f-test1">import io
+import unittest
+
+from todo import export_csv
+
+
+def todo(i, title, done=False):
+    return {"id": i, "title": title, "done": done}
+
+
+class Export(unittest.TestCase):
+    def run_export(self, todos):
+        out = io.StringIO()
+        export_csv(todos, out)
+        return out.getvalue()
+
+    def test_header_and_rows_in_order(self):
+        lines = self.run_export([todo(1, "A"), todo(2, "B")]).splitlines()
+        self.assertEqual(lines[0], "id,title,done")
+        self.assertEqual([l[0] for l in lines[1:]], ["1", "2"])
+
+    def test_empty_list_prints_only_header(self):
+        self.assertEqual(self.run_export([]), "id,title,done\n")</script>
+<script type="text/plain" id="f-todo-export">
+
+
+def export_csv(todos, out):
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(["id", "title", "done"])
+    for t in todos:
+        writer.writerow([t["id"], t["title"], t["done"]])</script>
+<script type="text/plain" id="f-test2">
+
+    def test_done_is_true_or_false(self):
+        self.assertTrue(self.run_export([todo(1, "A", True)]).endswith("1,A,true\n"))</script>
+<script type="text/plain" id="f-test3">
+
+    def test_missing_file_exits_1(self):
+        result = subprocess.run(
+            [sys.executable, os.path.abspath("todo.py"), "export", "--csv"],
+            cwd=tempfile.mkdtemp(), capture_output=True, text=True,
+        )
+        self.assertEqual((result.returncode, result.stdout), (1, ""))</script>
+<script type="text/plain" id="f-todo-errors">        try:
+            todos = load()
+        except (OSError, ValueError) as e:
+            sys.exit(f"todo: cannot read todos.json: {e}")
+        export_csv(todos, sys.stdout)</script>
+<script type="text/plain" id="f-test4">
+
+    def test_comma_in_title_is_quoted(self):
+        self.assertIn('"Milk, eggs"', self.run_export([todo(1, "Milk, eggs")]))</script>
+<script type="text/plain" id="f-ledger"># Progress: add-csv-export
+
+Task 1: complete (commits 3f2a1c0..8d41e7b)
+Task 2: complete (commits 8d41e7b..c09f5a2)
+Task 3: complete (commits c09f5a2..51be0d4)
+Task 4: complete (commits 51be0d4..e7a93f1)</script>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const F = (id) => $("f-" + id).textContent;
+const CH = "openspec/changes/add-csv-export/";
+const EV = ".openpowers/evidence/add-csv-export/";
+const SPEC = CH + "specs/todo-export/spec.md";
+const PLAN = CH + "plan.md";
+const LEDGER = CH + "apply-ledger.md";
+const PROMPT = ".openpowers/prompts/add-csv-export/spec-review.md";
+const ARC = "openspec/changes/archive/2026-12-03-add-csv-export/";
+const MAIN = "openspec/specs/todo-export/spec.md";
+const TEST = "tests/test_export.py";
+const REDUCE = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const STEPS = ["grill", "propose", "spec-review", "update-change", "plan", "apply", "archive"];
+const READY = STEPS.length; // steps playable in this build
+
+let S, run = 0;
+class Stop {}
+
+/* ---------------- basics ---------------- */
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function alive(id) { if (id !== run) throw new Stop(); }
+function sleep(ms, id) {
+  return new Promise((res, rej) => setTimeout(() => (id !== undefined && id !== run ? rej(new Stop()) : res()), REDUCE ? Math.min(ms, 60) : ms));
+}
+
+/* ---------------- steps bar ---------------- */
+function steps(now) {
+  $("steps").innerHTML = STEPS.map((s, i) => {
+    const cls = i < now ? "done" : i === now ? "now" : i >= READY ? "soon" : "";
+    return `<span class="st ${cls}">${i + 1} ${s}</span>`;
+  }).join("");
+}
+
+/* ---------------- quest bar ---------------- */
+let hintFn = null;
+function quest(kind, kick, msg) {
+  const q = $("quest");
+  q.className = "quest " + kind;
+  $("q-ic").textContent = { coach: "💬", task: "🎯", win: "✅", fail: "🔎" }[kind] || "⚡";
+  $("q-kick").textContent = kick;
+  $("q-msg").innerHTML = msg;
+  $("q-fb").textContent = "";
+  $("q-fb").className = "fb";
+  $("q-acts").innerHTML = "";
+  hintFn = null;
+}
+function feedback(text, good) {
+  const fb = $("q-fb");
+  fb.textContent = text;
+  fb.className = "fb" + (good ? " good" : "");
+  if (!good) { $("quest").classList.remove("shake"); void $("quest").offsetWidth; $("quest").classList.add("shake"); }
+}
+function button(label, primary) {
+  const b = document.createElement("button");
+  b.className = "btn" + (primary ? " primary pulse" : "");
+  b.textContent = label;
+  $("q-acts").appendChild(b);
+  return b;
+}
+function hintButton(fn) {
+  hintFn = fn;
+  const b = button("💡 Hint");
+  b.onclick = () => hintFn && hintFn();
+}
+
+// A coach card: explanation, then wait for the button.
+function coach(kick, msg, label, id) {
+  quest("coach", kick, msg);
+  return new Promise((res, rej) => {
+    const b = button(label || "Continue →", true);
+    b.focus({ preventScroll: true });
+    b.onclick = () => {
+      if (id !== run) return rej(new Stop());
+      $("q-acts").innerHTML = "";
+      $("q-ic").textContent = "👀";
+      $("q-kick").textContent = "Watch opencode";
+      res();
+    };
+  });
+}
+
+/* ---------------- files ---------------- */
+function setFile(path, text, state) {
+  const had = S.files[path];
+  S.files[path] = { text, state: state !== undefined ? state : had ? "mod" : "new" };
+  renderTree();
+}
+function open(path) {
+  S.active = path;
+  S.caret = null;
+  renderTree(); renderEditor();
+}
+function sortPaths(a, b) {
+  const A = a.split("/"), B = b.split("/");
+  for (let i = 0; i < Math.min(A.length, B.length); i++) {
+    if (A[i] === B[i]) continue;
+    const ad = i < A.length - 1, bd = i < B.length - 1;
+    if (ad !== bd) return ad ? -1 : 1;
+    return A[i] < B[i] ? -1 : 1;
+  }
+  return A.length - B.length;
+}
+function renderTree() {
+  const seen = {};
+  let html = "";
+  Object.keys(S.files).sort(sortPaths).forEach((p) => {
+    const parts = p.split("/");
+    for (let i = 0; i < parts.length - 1; i++) {
+      const dir = parts.slice(0, i + 1).join("/");
+      if (seen[dir]) continue;
+      seen[dir] = 1;
+      html += `<div class="dir" style="padding-left:${12 + i * 12}px">▾ ${esc(parts[i])}/</div>`;
+    }
+    const f = S.files[p];
+    const cls = ["file", p === S.active && "active", f.state, p === S.hintFile && "hint"].filter(Boolean).join(" ");
+    html += `<button class="${cls}" data-p="${esc(p)}" style="padding-left:${12 + (parts.length - 1) * 12}px">${esc(parts[parts.length - 1])}</button>`;
+  });
+  $("tree").innerHTML = html;
+}
+$("tree").addEventListener("click", (e) => {
+  const b = e.target.closest(".file");
+  if (!b) return;
+  const p = b.getAttribute("data-p");
+  if (S.hintFile === p) S.hintFile = null;
+  open(p);
+  if (S.onOpen) S.onOpen(p);
+});
+
+function paint(line, path) {
+  const h = esc(line);
+  if (/\.json$/.test(path)) return h.replace(/"([^"]*)"(\s*:)/g, '<span class="k-h">"$1"</span>$2').replace(/:(\s*)"([^"]*)"/g, ':$1<span class="k-s">"$2"</span>');
+  if (/\.ya?ml$/.test(path)) {
+    if (/^\s*#/.test(line)) return `<span class="k-c">${h}</span>`;
+    return h.replace(/(\s#\s.*)$/, '<span class="k-c">$1</span>').replace(/^(\s*-?\s*)([\w-]+)(:)/, '$1<span class="k-h">$2</span>$3');
+  }
+  if (/^#{1,4} /.test(line)) return `<span class="k-h">${h}</span>`;
+  if (/^Traces:/.test(line)) return `<span class="k-tr">${h.replace(/\b([DXC]\d+)\b/g, '<span class="k-id">$1</span>')}</span>`;
+  return h.replace(/\b([DXCFQ]\d+)\b/g, '<span class="k-id">$1</span>').replace(/\*\*([^*]+)\*\*/g, '<span class="k-h">**$1**</span>');
+}
+function renderEditor() {
+  const ed = $("editor"), f = S.active && S.files[S.active];
+  $("tab").textContent = S.active || "no file open";
+  $("badge").className = "badge" + (f && f.state ? " " + f.state : "");
+  $("badge").textContent = f && f.state === "new" ? "new" : f && f.state === "mod" ? "modified" : "";
+  ed.classList.toggle("pick", !!S.pick && S.pick.path === S.active);
+  if (!f) { ed.innerHTML = '<div class="empty">Click a file in the explorer to open it. Files your agent writes show up there in green.</div>'; return; }
+  const lines = f.text.split("\n");
+  let cl = -1, cc = 0;
+  if (S.caret !== null) { const b = f.text.slice(0, S.caret).split("\n"); cl = b.length - 1; cc = b[b.length - 1].length; }
+  ed.innerHTML = lines.map((ln, i) => {
+    const marks = (S.marks[S.active] || {})[i] || "";
+    const body = i === cl ? paint(ln.slice(0, cc), S.active) + '<span class="caret"></span>' + esc(ln.slice(cc)) : paint(ln, S.active) || " ";
+    return `<div class="l ${marks}" data-i="${i}"><span>${i + 1}</span><span>${body}</span></div>`;
+  }).join("");
+  const target = ed.querySelector(".caret") || ed.querySelector(".l.hint");
+  if (target) { const row = target.closest(".l"); ed.scrollTop = Math.max(0, row.offsetTop - ed.clientHeight / 2); }
+}
+function mark(path, i, cls) {
+  S.marks[path] = S.marks[path] || {};
+  if (cls) S.marks[path][i] = cls; else delete S.marks[path][i];
+}
+$("editor").addEventListener("click", (e) => {
+  const l = e.target.closest(".l");
+  if (l && S.pick && S.pick.path === S.active) S.pick.choose(+l.getAttribute("data-i"));
+});
+
+let skipping = false;
+$("skip").onclick = () => { skipping = true; };
+// Type `piece` into a file between prefix and suffix, at a readable pace.
+async function type(path, prefix, piece, suffix, id) {
+  open(path);
+  skipping = REDUCE;
+  $("skip").classList.add("on");
+  const step = Math.max(1, Math.round(piece.length / 900 * 3) + 1);
+  for (let i = 0; i <= piece.length && !skipping; i += step) {
+    alive(id);
+    S.files[path].text = prefix + piece.slice(0, i) + suffix;
+    S.caret = prefix.length + i;
+    renderEditor();
+    await sleep(22);
+  }
+  alive(id);
+  $("skip").classList.remove("on");
+  S.files[path].text = prefix + piece + suffix;
+  S.caret = null;
+  renderEditor();
+  await sleep(300, id);
+}
+async function write(path, text, id) { setFile(path, "", "new"); await type(path, "", text, "", id); }
+async function append(path, text, id) { touch(path); await type(path, S.files[path].text, text, "", id); }
+// Replace `old` with `neu`, typing the new text in place.
+async function replace(path, old, neu, id) {
+  touch(path);
+  const t = S.files[path].text, i = t.indexOf(old);
+  await type(path, t.slice(0, i), neu, t.slice(i + old.length), id);
+}
+async function insertAfter(path, anchor, piece, id) {
+  touch(path);
+  const t = S.files[path].text, i = t.indexOf(anchor) + anchor.length;
+  await type(path, t.slice(0, i), piece, t.slice(i), id);
+}
+async function rewrite(path, text, id) { touch(path); S.files[path].text = ""; await type(path, "", text, "", id); }
+function touch(path) { if (S.files[path].state !== "new") S.files[path].state = "mod"; renderTree(); }
+// Move every file under `from` to `to`, as `openspec archive` does.
+function move(from, to) {
+  Object.keys(S.files).forEach((p) => {
+    if (!p.startsWith(from)) return;
+    S.files[to + p.slice(from.length)] = { text: S.files[p].text, state: "new" };
+    delete S.files[p];
+  });
+  if (S.active && S.active.startsWith(from)) S.active = to + S.active.slice(from.length);
+  renderTree(); renderEditor();
+}
+
+/* ---------------- chat ---------------- */
+function chatAdd(el) { $("chat").appendChild(el); $("chat").scrollTop = $("chat").scrollHeight; return el; }
+async function agent(html, id, who) {
+  const t = chatAdd(Object.assign(document.createElement("div"), { className: "typing", innerHTML: "<i></i><i></i><i></i>" }));
+  await sleep(900, id);
+  t.remove();
+  const m = document.createElement("div");
+  m.className = "m agent";
+  m.innerHTML = `<div class="who">${esc(who || "agent")}</div><div class="body">${html}</div>`;
+  chatAdd(m);
+  await sleep(400, id);
+}
+function you(text) {
+  const m = document.createElement("div");
+  m.className = "m you";
+  m.innerHTML = `<div class="who">you</div><div class="body">${esc(text)}</div>`;
+  chatAdd(m);
+}
+function outLine(line) {
+  const h = esc(line);
+  if (/^error:/.test(line) || / failed/.test(line) || /^FAILED|Error:/.test(line)) return `<div class="err">${h}</div>`;
+  if (/^next:/.test(line)) return `<div class="nx">${h}</div>`;
+  if (/^ok:/.test(line) || / passed/.test(line) || /^OK$/.test(line)) return `<div class="ok">${h}</div>`;
+  return `<div>${h}</div>`;
+}
+async function shell(cmd, id) {
+  const el = document.createElement("div");
+  el.className = "tool";
+  el.innerHTML = `<div class="cmd"><span class="by">agent runs</span><span class="p">$ </span><span class="c"></span></div><div class="out"></div>`;
+  chatAdd(el);
+  const c = el.querySelector(".c");
+  for (let i = 1; i <= cmd.length; i += 2) { alive(id); c.textContent = cmd.slice(0, i); await sleep(18); }
+  c.textContent = cmd;
+  await sleep(400, id);
+  return {
+    el,
+    out: async (lines) => {
+      for (const ln of lines) { alive(id); el.querySelector(".out").insertAdjacentHTML("beforeend", outLine(ln)); $("chat").scrollTop = 1e9; await sleep(380, id); }
+    }
+  };
+}
+// A gate's checks, one at a time and slowly enough to read. File names open the file.
+async function gate(head, rows, id, sh) {
+  const g = document.createElement("div");
+  g.className = "gate";
+  g.innerHTML = `<div class="gh"><span>🚦 ${esc(head)}</span><span class="v">checking…</span></div>` + rows.map((r) =>
+    `<div class="row"><span class="s"></span><div>${r.file ? `<button class="fl" data-p="${esc(r.file)}">${esc(r.label || r.file)}</button>` : `<span class="fl" style="cursor:default">${esc(r.label)}</span>`}<div class="w">${r.w}</div>${r.d ? `<div class="d">${esc(r.d)}</div>` : ""}</div></div>`
+  ).join("");
+  g.addEventListener("click", (e) => { const b = e.target.closest("button.fl"); if (b && S.files[b.dataset.p]) open(b.dataset.p); });
+  sh.el.insertBefore(g, sh.el.querySelector(".out"));
+  $("chat").scrollTop = 1e9;
+  const els = g.querySelectorAll(".row");
+  let failed = false;
+  for (let i = 0; i < rows.length; i++) {
+    alive(id);
+    els[i].classList.add("run");
+    $("chat").scrollTop = 1e9;
+    await sleep(1100, id);
+    els[i].classList.remove("run");
+    els[i].classList.add(rows[i].ok ? "ok" : "bad");
+    if (!rows[i].ok) failed = true;
+  }
+  const v = g.querySelector(".v");
+  v.textContent = failed ? "failed" : "passed";
+  v.classList.add(failed ? "bad" : "ok");
+  await sleep(500, id);
+}
+
+/* ---------------- cards: drag into opencode ---------------- */
+// Offer cards in the tray; resolve with the text of the one dropped into the composer.
+// Prompts wait for Send; answers send on drop.
+function cards(list, kind, id) {
+  const tray = $("tray"), drop = $("drop"), send = $("send");
+  tray.innerHTML = "";
+  return new Promise((res, rej) => {
+    let chosen = null;
+    const finish = () => {
+      if (id !== run) return rej(new Stop());
+      tray.innerHTML = "";
+      drop.textContent = "Drag a card here"; drop.className = "drop";
+      send.disabled = true; send.className = "send";
+      you(chosen);
+      res(chosen);
+    };
+    const place = (text) => {
+      chosen = text;
+      drop.textContent = text; drop.className = "drop filled";
+      if (kind === "answer") return finish();
+      tray.querySelectorAll(".card").forEach((c) => (c.style.display = c.textContent === text ? "none" : ""));
+      send.disabled = false; send.className = "send on pulse";
+      send.onclick = finish;
+      send.focus({ preventScroll: true });
+    };
+    list.forEach((text) => {
+      const c = document.createElement("div");
+      c.className = "card " + kind;
+      c.tabIndex = 0;
+      c.setAttribute("role", "button");
+      c.setAttribute("aria-label", "Drag into opencode: " + text);
+      c.textContent = text;
+      c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); place(text); } });
+      c.addEventListener("pointerdown", (e) => startDrag(e, c, text, place));
+      tray.appendChild(c);
+    });
+  });
+}
+function startDrag(e, card, text, place) {
+  e.preventDefault();
+  const r = card.getBoundingClientRect();
+  const ghost = card.cloneNode(true);
+  ghost.classList.add("ghost");
+  ghost.style.width = r.width + "px";
+  document.body.appendChild(ghost);
+  card.classList.add("lifted");
+  const dx = e.clientX - r.left, dy = e.clientY - r.top, drop = $("drop");
+  const over = (x, y) => { const d = drop.getBoundingClientRect(); return x > d.left - 30 && x < d.right + 30 && y > d.top - 40 && y < d.bottom + 30; };
+  const move = (ev) => {
+    ghost.style.left = ev.clientX - dx + "px";
+    ghost.style.top = ev.clientY - dy + "px";
+    drop.classList.toggle("over", over(ev.clientX, ev.clientY));
+  };
+  const up = (ev) => {
+    removeEventListener("pointermove", move);
+    removeEventListener("pointerup", up);
+    ghost.remove();
+    card.classList.remove("lifted");
+    drop.classList.remove("over");
+    if (over(ev.clientX, ev.clientY)) place(text);
+    else feedback("Drop the card on the dashed box at the bottom of opencode.");
+  };
+  move(e);
+  addEventListener("pointermove", move);
+  addEventListener("pointerup", up);
+}
+
+/* ---------------- quests: find a line in a file ---------------- */
+// The player opens `path` and clicks the line matching `match`. `wrong(lineText)` explains a miss.
+function find(kick, msg, path, match, wrong, id) {
+  quest("task", kick, msg);
+  return new Promise((res, rej) => {
+    const target = () => S.files[path].text.split("\n").findIndex((l) => match.test(l));
+    hintButton(() => {
+      if (S.active !== path) { S.hintFile = path; renderTree(); feedback("Open the highlighted file in the explorer.", true); }
+      else { mark(path, target(), "hint"); renderEditor(); feedback("Look at the highlighted line.", true); }
+    });
+    S.onOpen = (p) => { if (p === path) feedback("Good. Now click the right line in the editor.", true); };
+    S.pick = {
+      path,
+      choose: (i) => {
+        if (id !== run) return rej(new Stop());
+        const line = S.files[path].text.split("\n")[i];
+        Object.keys(S.marks[path] || {}).forEach((k) => S.marks[path][k] === "wrong" || S.marks[path][k] === "hint" ? delete S.marks[path][k] : 0);
+        if (match.test(line)) {
+          mark(path, i, "found");
+          S.pick = null; S.onOpen = null; S.hintFile = null;
+          renderEditor(); renderTree();
+          res(line);
+        } else {
+          mark(path, i, "wrong");
+          renderEditor();
+          feedback(wrong(line));
+        }
+      }
+    };
+    renderEditor();
+  });
+}
+// Offer one prompt card and wait until it is sent.
+async function ask(kick, msg, text, id) {
+  quest("task", kick, msg);
+  hintButton(() => feedback("Drag the card onto the dashed box at the bottom of opencode, then press Send.", true));
+  await cards([text], "prompt", id);
+}
+function clearMarks() { S.marks = {}; Object.values(S.files).forEach((f) => (f.state = "")); renderTree(); renderEditor(); }
+
+/* ================= the tutorial ================= */
+async function play(id) {
+  steps(-1);
+  setFile("todos.json", F("todos"), "");
+  setFile("README.md", "# todo-app\n\nA tiny todo CLI.", "");
+  setFile("todo.py", F("todo"), "");
+  setFile("opencode.json", F("opencode"), "");
+  setFile("openspec/config.yaml", "schema: spec-driven", "");
+  setFile("openspec/schemas/openpowers/schema.yaml", F("schema"), "");
+  setFile(".opencode/prompts/spec-reviewer.md", "You review an openspec change against the user's\ndecisions in grill.md. You did not write it.", "");
+  setFile(".opencode/skills/openpowers-grill/SKILL.md", "---\nname: openpowers-grill\n---\n1. Run `openpowers grill --change <change> --pre`.\n2. Interview the user with the `grilling` skill.\n3. Write grill.md. Never invent an answer.\n4. Run `openpowers grill --change <change> --post`.", "");
+  open("todos.json");
+
+  await coach("Welcome", "This is a small todo app open in your IDE. On the right is <b>opencode</b>, your coding agent, with <b>openpowers</b> already installed. You’ll add a feature with it, and check every step yourself, the way openpowers does.", "Start", id);
+  await coach("How this works", "Nothing moves until you do. You’ll <b>drag prompts</b> into opencode, <b>answer</b> the agent’s questions, and <b>open the files</b> it writes to check them. Stuck? Press 💡 Hint.", "Got it", id);
+
+  /* ---------- 1 grill ---------- */
+  steps(0);
+  quest("task", "Step 1 · grill", "Drag the prompt card into opencode’s input box, then press <b>Send</b>.");
+  hintButton(() => { $("drop").classList.add("over"); setTimeout(() => $("drop").classList.remove("over"), 1200); feedback("The dashed box at the bottom right is opencode’s input.", true); });
+  await cards(["use openpowers-grill for add-csv-export: I want my todo CLI to export todos as CSV"], "prompt", id);
+
+  quest("coach", "Step 1 · grill", "The agent starts the step by running a <b>gate</b>: a small script that checks it’s safe to begin. Watch it in opencode.");
+  let sh = await shell("openpowers grill --change add-csv-export --pre", id);
+  await gate("grill --pre", [
+    { file: "openspec/config.yaml", w: "exists: OpenSpec is set up in this project", ok: 1 },
+    { file: "openspec/schemas/openpowers/schema.yaml", w: "the openpowers schema exists", ok: 1 },
+    { label: CH, w: "doesn’t exist yet, so create it on the openpowers schema", ok: 1 }
+  ], id, sh);
+  setFile(CH + ".openspec.yaml", F("meta"), "new");
+  await sh.out(["ok: created change add-csv-export", "grill --pre passed"]);
+
+  await find("Check it yourself", "A new folder appeared in the explorer. Open <code>.openspec.yaml</code> inside it and click the line that says <b>which schema</b> the change uses.",
+    CH + ".openspec.yaml", /^schema:/, () => "That line is the date. Look for the schema.", id);
+  await coach("Why this check exists", "Only changes on the <code>openpowers</code> schema get the grill step and the Traces rule you’ll meet in step 2. <b>Case:</b> a teammate cloned the repo but never ran setup. Without this gate the change would be made on OpenSpec’s stock schema, and every later check would have nothing to check.", "Continue →", id);
+
+  quest("task", "Step 1 · grill", "Now the agent <b>grills</b> you: one question at a time, before any spec exists. Drag your answer into opencode.");
+  const QA = [
+    ["Where should the CSV go: into a file, or to standard output?", "To stdout, so I can pipe it."],
+    ["How should the <code>done</code> field look?", "true or false."],
+    ["What if the todo list is empty?", "Print just the header row."],
+    ["And if todos.json is missing or broken?", "An error on stderr, exit code 1."],
+    ["Filters, like only open todos?", "Not now."]
+  ];
+  for (const [q, a] of QA) {
+    await agent(q, id);
+    await cards([a], "answer", id);
+  }
+  await agent("That’s everything I need. Writing your decisions to <code>grill.md</code>.", id);
+  quest("coach", "Step 1 · grill", "Watch the agent write <code>grill.md</code>.");
+  await write(CH + "grill.md", F("grill"), id);
+
+  await find("Check it yourself", "Every answer became a numbered <b>decision</b>. Find the one where you said what happens to an <b>empty list</b>, and click it.",
+    CH + "grill.md", /^- D5:/, (l) => /^- D\d/.test(l) ? `That’s ${l.slice(2, 4)}. You want the one about an empty list.` : "Click a decision line, the ones starting with - D.", id);
+  await coach("Remember D5", "That’s <b>D5</b>. From now on every requirement must name the decisions it comes from. Keep D5 in mind: it matters in step 2.", "Continue →", id);
+
+  quest("coach", "Step 1 · grill", "The agent finishes the step with the <b>--post</b> gate. It can’t judge your decisions, those are yours. It checks the <b>shape</b> everything later depends on.");
+  sh = await shell("openpowers grill --change add-csv-export --post", id);
+  await gate("grill --post", [
+    { file: CH + "grill.md", label: "grill.md", w: "has Request, Decisions, Out of scope and Constraints", ok: 1 },
+    { file: CH + "grill.md", label: "grill.md", w: "every decision is one line: <code>- D&lt;n&gt;: text</code>", ok: 1 },
+    { file: CH + "grill.md", label: "grill.md", w: "no ID is used twice", ok: 1 }
+  ], id, sh);
+  setFile(EV + "grill.json", F("ev-grill"), "new");
+  await sh.out(["grill --post passed; evidence .openpowers/evidence/add-csv-export/grill.json"]);
+
+  await find("Check it yourself", "A passing gate leaves <b>evidence</b>. Open <code>grill.json</code> in <code>.openpowers/evidence</code> and click grill.md’s <b>fingerprint</b>.",
+    EV + "grill.json", /sha256/, () => "Look for the long sha256 value next to grill.md.", id);
+  await coach("Why a fingerprint", "The sha256 changes if even one character of grill.md changes. <b>Case:</b> someone edits grill.md after it passed. The next gate sees a different fingerprint and refuses to go on until it’s checked again.", "On to step 2 →", id);
+
+  /* ---------- 2 propose ---------- */
+  clearMarks();
+  steps(1);
+  quest("task", "Step 2 · propose", "Your decisions are locked in. Ask OpenSpec to write the spec: drag the prompt into opencode and press <b>Send</b>.");
+  hintButton(() => feedback("Drag the card onto the dashed box, then press Send.", true));
+  await cards(["use openpowers-propose for add-csv-export"], "prompt", id);
+
+  sh = await shell("openpowers propose --change add-csv-export --pre", id);
+  await gate("propose --pre", [
+    { file: EV + "grill.json", label: "grill.json", w: "grill passed", ok: 1 },
+    { file: CH + "grill.md", label: "grill.md", w: "is still well-formed now: it may have been edited since", ok: 1 }
+  ], id, sh);
+  await sh.out(["propose --pre passed"]);
+
+  quest("coach", "Step 2 · propose", "This is stock <b>OpenSpec</b> at work: a proposal, a design and the requirements. Watch the files fill in.");
+  await agent("Writing the proposal, the design and the spec.", id);
+  await write(CH + "proposal.md", F("proposal"), id);
+  await write(CH + "design.md", F("design"), id);
+  await write(SPEC, F("spec"), id);
+
+  await find("Check it yourself", "Open <code>spec.md</code> (under <code>specs/todo-export</code>) and click any <b>Traces</b> line.",
+    SPEC, /^Traces:/, () => "Traces lines are green and start with “Traces:”.", id);
+  await coach("What a Traces line is", "This is the one rule openpowers adds to OpenSpec: each requirement names the decisions it implements. <code>Traces: D1</code> means “this requirement exists because of your decision D1”. Now a script can check that nothing was lost and nothing was invented.", "Run the gate →", id);
+
+  sh = await shell("openpowers propose --change add-csv-export --post", id);
+  await gate("propose --post", [
+    { label: "openspec status", w: "proposal, specs and design are done", ok: 1 },
+    { label: "openspec validate", w: "no errors", ok: 1 },
+    { file: SPEC, label: "spec.md", w: "each requirement has exactly one Traces line", ok: 1 },
+    { file: SPEC, label: "spec.md → grill.md", w: "every cited ID exists in grill.md: nothing invented", ok: 1 },
+    { file: CH + "grill.md", label: "grill.md → spec.md", w: "every decision is cited by a requirement: nothing lost", ok: 0, d: "D5 from grill.md is not traced by any Requirement" }
+  ], id, sh);
+  await sh.out(["error: D5 from grill.md is not traced by any Requirement", "propose --post failed"]);
+
+  const traced = { D1: "CSV export to stdout", D2: "Columns and header", D3: "Done column encoding", D4: "Todo order is preserved", D6: "Broken source file" };
+  await find("The gate failed. Find out why", "One of your decisions has <b>no requirement</b> in the spec. Compare the Traces lines in <code>spec.md</code> with the decisions in <code>grill.md</code>, then click the forgotten decision in <b>grill.md</b>.",
+    CH + "grill.md", /^- D5:/, (l) => { const d = (l.match(/^- (D\d+):/) || [])[1]; return d ? `${d} is traced by “${traced[d]}”. Try another.` : "Click a decision line in grill.md."; }, id);
+  await coach("You found it", "The agent quietly dropped <b>D5</b>: an empty list prints only the header. Five neat requirements look complete to a human. To the script, a decision with no requirement is a one-line error. <b>This really happens</b>, which is why the check exists.", "Let the agent fix it →", id);
+
+  await agent("D5 has no requirement. Adding one and running the gate again.", id);
+  await append(SPEC, F("spec-d5"), id);
+  sh = await shell("openpowers propose --change add-csv-export --post", id);
+  await gate("propose --post", [
+    { label: "openspec status · validate", w: "done, no errors", ok: 1 },
+    { file: SPEC, label: "spec.md ↔ grill.md", w: "every decision is cited, every citation is real", ok: 1 }
+  ], id, sh);
+  setFile(EV + "propose.json", '{ "step": "propose", "pass": true, … }', "new");
+  await sh.out(["propose --post passed; evidence .openpowers/evidence/add-csv-export/propose.json"]);
+
+  await find("Check it yourself", "Open <code>spec.md</code> and click the new <b>Traces: D5</b> line.",
+    SPEC, /^Traces: D5$/, () => "Scroll to the end of spec.md: the new requirement is there.", id);
+
+  await coach("Step 2 done", "Every decision now has a requirement, and every requirement names its decision. Next, someone has to check what the spec <b>means</b>.", "On to step 3 →", id);
+
+  /* ---------- 3 spec-review ---------- */
+  clearMarks();
+  steps(2);
+  await ask("Step 3 · spec-review", "The script proved every decision is cited. It can’t tell whether a requirement <b>says what the decision says</b>. That takes a reader. Drag the prompt into opencode and press <b>Send</b>.", "use openpowers-spec-review for add-csv-export", id);
+  sh = await shell("openpowers spec-review --change add-csv-export --pre", id);
+  const reviewPre = [
+    { file: EV + "propose.json", label: "propose.json", w: "propose passed", ok: 1 },
+    { file: SPEC, label: "spec.md ↔ grill.md", w: "the change is still complete, valid and fully traced", ok: 1 },
+    { label: "spec-review.md prompt", w: "write the reviewer’s task: the files to read and the Requirement → Traces table", ok: 1 }
+  ];
+  await gate("spec-review --pre", reviewPre, id, sh);
+  setFile(PROMPT, F("prompt"), "new");
+  await sh.out(["spec-review --pre passed", "next: start the spec-reviewer subagent with: Read " + PROMPT + " and follow it."]);
+
+  quest("coach", "Step 3 · spec-review", "A <b>fresh subagent</b> starts now. It never saw this conversation: it knows only the prompt file and the change’s files, like a new teammate would.");
+  await agent("Reading grill.md, proposal.md, design.md and spec.md. Writing my report.", id, "spec-reviewer · fresh context");
+  await write(CH + "spec-review.md", F("review1"), id);
+
+  await find("Check it yourself", "The reviewer’s <b>F1</b> says a requirement breaks <b>D3</b>. Open <code>spec.md</code> and click a line where it does.",
+    SPEC, /`1`|`,1`/, (l) => /^Traces: .*D3/.test(l) ? "That line only cites D3, and the script already checked that. Find what the requirement actually says." : "Find the Done column requirement. What does it write for a finished todo?", id);
+  await coach("Why a fresh reviewer", "Look: the requirement says <code>Traces: D3</code>, so the step 2 gate passed. A script checks that a citation <b>exists</b>, not that it’s <b>right</b>. The agent that wrote the spec reads it as it meant it; a fresh one reads what’s on the page. <b>Q1</b> is the other half of the review: a place where a builder would have to guess.", "Run the gate →", id);
+
+  sh = await shell("openpowers spec-review --change add-csv-export --post", id);
+  await gate("spec-review --post", [
+    { file: CH + "spec-review.md", label: "spec-review.md", w: "has Verdict, Findings and Questions", ok: 1 },
+    { file: CH + "spec-review.md", label: "spec-review.md", w: "findings are <code>- F&lt;n&gt;: [D&lt;n&gt;|design|spec] text</code>, questions are <code>- Q&lt;n&gt;: text</code>", ok: 1 },
+    { file: CH + "grill.md", label: "spec-review.md → grill.md", w: "F1 points at D3, which exists", ok: 1 },
+    { file: CH + "spec-review.md", label: "spec-review.md", w: "CHANGES_REQUIRED comes with open findings or questions", ok: 1 }
+  ], id, sh);
+  setFile(EV + "spec-review.json", F("ev-review"), "new");
+  await sh.out(["spec-review --post passed; evidence .openpowers/evidence/add-csv-export/spec-review.json", "verdict: CHANGES_REQUIRED", "next: openpowers update-change --change add-csv-export --pre"]);
+  await coach("Your call now", "The reviewer fixes nothing, and openpowers never loops on its own. <b>You</b> decide each finding and answer each question. That’s step 4.", "On to step 4 →", id);
+
+  /* ---------- 4 update-change ---------- */
+  clearMarks();
+  steps(3);
+  await ask("Step 4 · update-change", "Settle the review: drag the prompt into opencode and press <b>Send</b>.", "use openpowers-update-change for add-csv-export", id);
+  sh = await shell("openpowers update-change --change add-csv-export --pre", id);
+  await gate("update-change --pre", [
+    { file: EV + "spec-review.json", label: "spec-review.json", w: "the latest verdict is CHANGES_REQUIRED", ok: 1 },
+    { file: EV + "spec-review.json", label: "grill.md · proposal.md · design.md · spec.md", w: "same sha256 as when reviewed: the report still describes these files", ok: 1 }
+  ], id, sh);
+  await sh.out(["update-change --pre passed"]);
+
+  quest("task", "Step 4 · update-change", "The agent goes through the report with you. Drag your answers into opencode.");
+  await agent("<b>F1:</b> D3 says <code>true</code> or <code>false</code>, the spec writes <code>1</code> and <code>0</code>. Which is right?", id);
+  await cards(["D3 is right: true or false."], "answer", id);
+  await agent("<b>Q1:</b> A title can contain a comma or a quote. Quote it, or drop those characters?", id);
+  await cards(["Quote it, like any standard CSV."], "answer", id);
+  await agent("F1 needs no new decision: D3 already says it, only the spec is wrong. Q1 is new, so it becomes <b>D7</b> in grill.md. Then OpenSpec updates the spec.", id);
+  quest("coach", "Step 4 · update-change", "Watch the agent record your answer, then fix the spec.");
+  await insertAfter(CH + "grill.md", "exits 1.", "\n- D7: Titles keep commas and quotes, quoted as standard CSV. (Q1)", id);
+  await replace(SPEC, "`1` for finished todos and `0` otherwise", "`true` for finished todos and `false` otherwise", id);
+  await replace(SPEC, "ends with `,1`", "ends with `,true`", id);
+  await append(SPEC, F("spec-d7"), id);
+
+  await find("Check it yourself", "Your answer to Q1 is now a decision. Open <code>grill.md</code> and click it.",
+    CH + "grill.md", /^- D7:/, (l) => /^- D\d/.test(l) ? `${l.slice(2, 4)} was there before the review. Look for the new one.` : "Click a decision line, the ones starting with - D.", id);
+  await coach("Why it ends with (Q1)", "Every decision added after a review must name the item it answers. <b>Case:</b> while fixing the spec, the agent decides on its own that titles get trimmed and writes it down as D8. With no <code>(F…)</code> or <code>(Q…)</code> behind it, the gate refuses it: only you make decisions. The gate also refuses a change that deletes or renumbers D1–D6.", "Run the gate →", id);
+
+  sh = await shell("openpowers update-change --change add-csv-export --post", id);
+  await gate("update-change --post", [
+    { label: "openspec status · validate", w: "done, no errors", ok: 1 },
+    { file: SPEC, label: "spec.md ↔ grill.md", w: "every decision is cited, D7 included; every citation is real", ok: 1 },
+    { file: CH + "grill.md", label: "grill.md", w: "D1–D6 are all still there: nothing removed or renumbered", ok: 1 },
+    { file: CH + "grill.md", label: "grill.md → spec-review.md", w: "the new D7 ends with <code>(Q1)</code>, and Q1 is in the report", ok: 1 }
+  ], id, sh);
+  setFile(EV + "update-change.json", '{ "step": "update-change", "pass": true, … }', "new");
+  await sh.out(["update-change --post passed; evidence .openpowers/evidence/add-csv-export/update-change.json", "next: openpowers spec-review --change add-csv-export --pre"]);
+
+  /* ---------- 3 again: spec-review ---------- */
+  clearMarks();
+  steps(2);
+  await ask("Back to spec-review", "A fix can break something too, so the updated change goes to a <b>new</b> fresh reviewer. Drag the prompt and press <b>Send</b>.", "use openpowers-spec-review for add-csv-export", id);
+  sh = await shell("openpowers spec-review --change add-csv-export --pre", id);
+  await gate("spec-review --pre", reviewPre, id, sh);
+  touch(PROMPT);
+  await sh.out(["spec-review --pre passed"]);
+  await agent("Every requirement matches its decisions. Nothing left to guess.", id, "spec-reviewer · fresh context");
+  await rewrite(CH + "spec-review.md", F("review2"), id);
+  sh = await shell("openpowers spec-review --change add-csv-export --post", id);
+  await gate("spec-review --post", [
+    { file: CH + "spec-review.md", label: "spec-review.md", w: "has Verdict, Findings and Questions", ok: 1 },
+    { file: CH + "spec-review.md", label: "spec-review.md", w: "PASS with no open findings or questions", ok: 1 }
+  ], id, sh);
+  touch(EV + "spec-review.json");
+  S.files[EV + "spec-review.json"].text = F("ev-review").replace("CHANGES_REQUIRED", "PASS");
+  await sh.out(["spec-review --post passed; evidence .openpowers/evidence/add-csv-export/spec-review.json", "verdict: PASS", "next: openpowers plan --change add-csv-export --pre"]);
+  await coach("A PASS has a fingerprint too", "The evidence stores the sha256 of every file the reviewer read. The PASS counts only for exactly those files. <b>Case:</b> someone tweaks spec.md after the PASS. The plan gate sees a different fingerprint and sends the change back to review.", "On to step 5 →", id);
+
+  /* ---------- 5 plan ---------- */
+  clearMarks();
+  steps(4);
+  await ask("Step 5 · plan", "The spec is settled. Now <b>superpowers</b> turns it into a test-first plan. Drag the prompt and press <b>Send</b>.", "use openpowers-plan for add-csv-export", id);
+  sh = await shell("openpowers plan --change add-csv-export --pre", id);
+  await gate("plan --pre", [
+    { file: EV + "spec-review.json", label: "spec-review.json", w: "the latest verdict is PASS", ok: 1 },
+    { file: EV + "spec-review.json", label: "grill.md · proposal.md · design.md · spec.md", w: "same sha256 as when they passed review", ok: 1 },
+    { label: "openspec validate", w: "the change is still complete, valid and fully traced", ok: 1 }
+  ], id, sh);
+  await sh.out(["plan --pre passed", "next: run superpowers writing-plans and save the plan to " + PLAN]);
+  await agent("Writing the plan: small tasks, each starting with a failing test.", id, "superpowers · writing-plans");
+  await write(PLAN, F("plan"), id);
+
+  sh = await shell("openpowers plan --change add-csv-export --post", id);
+  await gate("plan --post", [
+    { file: PLAN, label: "plan.md", w: "<code>**Spec:**</code> points at openspec/changes/add-csv-export", ok: 1 },
+    { file: PLAN, label: "plan.md", w: "has a <code>**Test command:**</code> line", ok: 1 },
+    { file: PLAN, label: "plan.md → spec.md", w: "each task has one <code>**Requirements:**</code> line, naming requirements that exist", ok: 1 },
+    { file: SPEC, label: "spec.md → plan.md", w: "every requirement is implemented by a task", ok: 0, d: "requirement 'Titles are written as stored' is not implemented by any task" }
+  ], id, sh);
+  await sh.out(["error: plan.md: requirement 'Titles are written as stored' is not implemented by any task", "plan --post failed"]);
+
+  const covers = {};
+  let task = "";
+  F("plan").split("\n").forEach((l) => {
+    const t = l.match(/^### (Task \d+)/);
+    if (t) task = t[1];
+    if (l.startsWith("**Requirements:**")) l.slice(17).split(";").forEach((n) => (covers[n.trim()] = task));
+  });
+  await find("The gate failed. Find out why", "One requirement in <code>spec.md</code> is in <b>no task’s</b> Requirements line in <code>plan.md</code>. Click its heading in <b>spec.md</b>.",
+    SPEC, /^### Requirement: Titles/, (l) => { const m = l.match(/^### Requirement: (.+)$/); return m ? `“${m[1]}” is in ${covers[m[1]]}’s Requirements line. Try another.` : "Click a requirement heading, the lines starting with ### Requirement."; }, id);
+  await coach("You found it", "It’s the requirement from <b>D7</b>: the newest one, added by the review, and the easiest to drop. Without this check the code ships, every test passes, and no test ever writes a title like <code>Milk, eggs</code>.", "Let the agent fix it →", id);
+
+  await agent("Adding Task 4 for “Titles are written as stored” and running the gate again.", id, "superpowers · writing-plans");
+  await append(PLAN, F("plan-t4"), id);
+  sh = await shell("openpowers plan --change add-csv-export --post", id);
+  await gate("plan --post", [
+    { file: PLAN, label: "plan.md", w: "Spec line, Test command, one Requirements line per task", ok: 1 },
+    { file: SPEC, label: "plan.md ↔ spec.md", w: "every cited requirement exists, every requirement has a task", ok: 1 }
+  ], id, sh);
+  setFile(EV + "plan.json", '{ "step": "plan", "pass": true, … }', "new");
+  await sh.out(["plan --post passed; evidence .openpowers/evidence/add-csv-export/plan.json", "next: openpowers apply --change add-csv-export --pre"]);
+
+  await find("Check it yourself", "In step 6 openpowers runs your tests itself. Open <code>plan.md</code> and click the line that tells it <b>how</b>.",
+    PLAN, /^\*\*Test command:\*\*/, () => "Look near the top, under the Spec line.", id);
+  await coach("Why the plan names a command", "At the end of step 6 the agent will say “all tests pass”. openpowers doesn’t take its word for it: it runs this command and reads the exit code.", "On to step 6 →", id);
+
+  /* ---------- 6 apply ---------- */
+  clearMarks();
+  steps(5);
+  await ask("Step 6 · apply", "Time to build. Drag the prompt and press <b>Send</b>.", "use openpowers-apply for add-csv-export", id);
+  sh = await shell("git switch -c add-csv-export", id);
+  await sh.out(["Switched to a new branch 'add-csv-export'"]);
+  sh = await shell("openpowers apply --change add-csv-export --pre", id);
+  await gate("apply --pre", [
+    { file: EV + "plan.json", label: "plan.json", w: "plan passed", ok: 1 },
+    { file: PLAN, label: "plan.md · spec.md", w: "same sha256 as when the plan passed", ok: 1 },
+    { label: "git", w: "on branch add-csv-export, not main: the work lands on a feature branch", ok: 1 }
+  ], id, sh);
+  await sh.out(["apply --pre passed", "next: run superpowers subagent-driven-development on plan.md; copy progress.md to apply-ledger.md"]);
+
+  quest("coach", "Step 6 · apply", "superpowers builds the plan task by task. An <b>implementer</b> subagent writes a failing test, then the code, then commits. A <b>reviewer</b> subagent checks the task before the next one starts.");
+  await agent("<b>Task 1.</b> Tests first.", id, "implementer · Task 1");
+  await write(TEST, F("test1"), id);
+  sh = await shell("python3 -m unittest", id);
+  await sh.out(["ImportError: cannot import name 'export_csv' from 'todo'", "FAILED (errors=1)"]);
+  await agent("Red, as expected. Now the code.", id, "implementer · Task 1");
+  await insertAfter("todo.py", "import argparse\n", "import csv\n", id);
+  await insertAfter("todo.py", "import json\n", "import sys\n", id);
+  await insertAfter("todo.py", "return json.load(f)", F("todo-export"), id);
+  await insertAfter("todo.py", 'sub.add_parser("list")\n', '    export = sub.add_parser("export")\n    export.add_argument("--csv", action="store_true")\n', id);
+  await insertAfter("todo.py", '+ t["title"])\n', '    elif args.cmd == "export":\n        export_csv(load(), sys.stdout)\n', id);
+  sh = await shell("python3 -m unittest", id);
+  await sh.out(["Ran 2 tests in 0.002s", "OK"]);
+  await agent("Green. Committed <code>8d41e7b</code>.", id, "implementer · Task 1");
+  await agent("Task 1 does what its four requirements say, and the tests cover them. Approved.", id, "reviewer · Task 1");
+
+  await append(TEST, F("test2"), id);
+  await replace("todo.py", 't["title"], t["done"]])', 't["title"], str(t["done"]).lower()])', id);
+  await agent("<b>Task 2:</b> red (<code>1,A,True</code>), then green. Committed <code>c09f5a2</code>. Reviewer approved.", id, "superpowers");
+  await insertAfter(TEST, "import io\n", "import os\nimport subprocess\nimport sys\nimport tempfile\n", id);
+  await append(TEST, F("test3"), id);
+  await replace("todo.py", "        export_csv(load(), sys.stdout)", F("todo-errors"), id);
+  await agent("<b>Task 3:</b> red (a traceback, exit code 1, but no message of ours), then green. Committed <code>51be0d4</code>. Reviewer approved.", id, "superpowers");
+  await append(TEST, F("test4"), id);
+  await agent("<b>Task 4:</b> green on the first run: <code>csv.writer</code> already quotes. The test stays as a guard. Committed <code>e7a93f1</code>. Reviewer approved.", id, "superpowers");
+  await agent("All four tasks are done. Copying the progress file to <code>apply-ledger.md</code>.", id);
+  await write(LEDGER, F("ledger"), id);
+
+  await find("Check it yourself", "The ledger is the agent’s record of the work. Open <code>apply-ledger.md</code> and click the line that claims <b>Task 4</b> is done.",
+    LEDGER, /^Task 4: complete/, (l) => /^Task \d/.test(l) ? `That’s ${l.slice(0, 6)}. You want Task 4.` : "Click a line starting with “Task”.", id);
+  await coach("A claim isn’t proof", "That line is only what the agent says. The gate checks it: both commits must be in your branch’s history. <b>Case:</b> a subagent committed in a temporary worktree that was later deleted. The ledger says “complete”, but HEAD doesn’t contain the commit, so the gate fails.", "Run the gate →", id);
+
+  sh = await shell("openpowers apply --change add-csv-export --post", id);
+  await gate("apply --post", [
+    { file: LEDGER, label: "apply-ledger.md → plan.md", w: "Tasks 1–4 each have a <code>Task N: complete (commits …)</code> line", ok: 1 },
+    { file: LEDGER, label: "git", w: "every commit in the ledger is in the history of HEAD", ok: 1 },
+    { file: PLAN, label: "python3 -m unittest", w: "the plan’s test command, run by openpowers itself: exit code 0", ok: 1 }
+  ], id, sh);
+  setFile(EV + "apply.json", '{ "step": "apply", "pass": true, "tests": { "command": "python3 -m unittest", "exit": 0 }, … }', "new");
+  await sh.out(["Ran 5 tests in 0.041s", "OK", "apply --post passed; evidence .openpowers/evidence/add-csv-export/apply.json", "next: openpowers archive --change add-csv-export --pre"]);
+
+  /* ---------- 7 archive ---------- */
+  clearMarks();
+  steps(6);
+  await ask("Step 7 · archive", "The feature is built. OpenSpec now folds the change into the project’s living specs. Drag the prompt and press <b>Send</b>.", "use openpowers-archive for add-csv-export", id);
+  sh = await shell("openpowers archive --change add-csv-export --pre", id);
+  await gate("archive --pre", [
+    { file: EV + "apply.json", label: "apply.json", w: "apply passed", ok: 1 },
+    { file: LEDGER, label: "plan.md · apply-ledger.md", w: "same sha256 as when apply passed", ok: 1 }
+  ], id, sh);
+  await sh.out(["archive --pre passed", "next: run openspec-archive-change for add-csv-export"]);
+
+  await agent("Merging the delta spec into <code>openspec/specs</code> and moving the change to the archive.", id, "openspec");
+  const finalSpec = S.files[SPEC].text;
+  move(CH, ARC);
+  await write(MAIN, "# todo-export Specification\n\n## Purpose\nTBD - created by archiving change add-csv-export. Update Purpose after archive.\n\n## Requirements\n" + finalSpec.replace(/^## ADDED Requirements\n\n/, ""), id);
+  quest("coach", "Step 7 · archive", "OpenSpec copied the requirements as they are, <b>Traces lines included</b>. Watch the gate.");
+
+  sh = await shell("openpowers archive --change add-csv-export --post", id);
+  await gate("archive --post", [
+    { label: CH, w: "is gone from openspec/changes", ok: 1 },
+    { file: ARC + ".openspec.yaml", label: ARC, w: "exists and uses the openpowers schema", ok: 1 },
+    { file: ARC + "grill.md", label: "grill.md · spec-review.md · plan.md · apply-ledger.md", w: "moved into the archive with the change", ok: 1 },
+    { file: MAIN, label: MAIN, w: "remove the <code>Traces:</code> lines, then check none are left", ok: 1 }
+  ], id, sh);
+  S.files[MAIN] = { text: S.files[MAIN].text.replace(/\n\nTraces: [^\n]*\n\n/g, "\n\n"), state: "mod" };
+  open(MAIN);
+  setFile(EV + "archive.json", '{ "step": "archive", "pass": true, "stripped": { "' + MAIN + '": 7 }, … }', "new");
+  await sh.out(["ok: removed 7 `Traces:` lines from " + MAIN, "archive --post passed; evidence .openpowers/evidence/add-csv-export/archive.json", "next: review the main specs and open the pull request"]);
+
+  await find("Check it yourself", "The living spec in <code>openspec/specs</code> has no Traces lines now. The trail to your decisions is kept in the archive: open the <b>archived</b> spec.md and click the Traces line of the titles requirement.",
+    ARC + "specs/todo-export/spec.md", /^Traces: D7$/, (l) => /^Traces:/.test(l) ? `That’s ${l.slice(8)}. The titles requirement is the last one.` : "Click a green Traces line.", id);
+  await coach("Why strip them", "Decision IDs start over in every change: next month’s D3 is a different decision. In the living spec, <code>Traces: D3</code> would point at nothing. In the archive it still points at this change’s grill.md, in the same folder.", "Finish →", id);
+
+  steps(7);
+  quest("win", "All 7 steps done", "You ran every step, answered the interview and the review, and caught two things the agents got wrong: a dropped decision and a requirement no task built. What’s left is yours: read the living spec, commit, and open the pull request. openpowers never commits or pushes for you.");
+  button("↺ Play again", true).onclick = start;
+}
+
+function start() {
+  run++;
+  S = { files: {}, active: null, caret: null, marks: {}, pick: null, onOpen: null, hintFile: null };
+  $("chat").innerHTML = "";
+  $("tray").innerHTML = "";
+  $("drop").textContent = "Drag a card here"; $("drop").className = "drop";
+  $("send").disabled = true; $("send").className = "send";
+  renderTree(); renderEditor();
+  const id = run;
+  play(id).catch((e) => { if (!(e instanceof Stop)) throw e; });
+}
+$("restart").onclick = start;
+start();
+}
+</script>
+</body>
+</html>

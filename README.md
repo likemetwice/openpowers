@@ -2,9 +2,13 @@
 
 **Your coding agent says "done". openpowers makes it prove it.**
 
-A spec-first, test-driven flow for coding agents. [OpenSpec](https://github.com/Fission-AI/OpenSpec) decides **what** to build, [superpowers](https://github.com/obra/superpowers) decides **how**. Both run untouched. openpowers sits between them and blocks each step until the previous one has actually delivered.
+openpowers is a harness around your intent: what you decide at the start reaches the merged code intact, and every step has to prove it.
 
-> 🚧 **Early days:** the design is locked ([ADRs](docs/adr)) and the CLI is under construction.
+It invents no new method. It builds on approaches and skills the community already uses: the [`grilling`](https://github.com/mattpocock/skills) skill interviews you, [OpenSpec](https://github.com/Fission-AI/OpenSpec) decides **what** to build, and [superpowers](https://github.com/obra/superpowers) decides **how**. All of them run untouched. openpowers sits between them and blocks each step until the previous one has actually delivered.
+
+📖 **[Guide](https://likemetwice.github.io/openpowers/)** · 🎮 **[Interactive walkthrough](https://likemetwice.github.io/openpowers/walkthrough.html)**
+
+> 🚧 **Early days:** openpowers works end to end on opencode, and it will keep growing.
 
 ## ✨ Highlights
 
@@ -35,3 +39,17 @@ flowchart LR
 | **archive** | OpenSpec archives the change, and you open the PR | 🎉 |
 
 Every step stops for your review. Nothing runs on autopilot.
+
+👉 **[Play the walkthrough](https://likemetwice.github.io/openpowers/walkthrough.html)**: build one real feature yourself, step by step. You send the prompts, answer the agent and check every file it writes and every gate it runs.
+
+## 🚀 Quick start
+
+You need [opencode](https://opencode.ai) with the [superpowers](https://github.com/obra/superpowers) plugin, the [OpenSpec](https://github.com/Fission-AI/OpenSpec) CLI, Node.js, Python 3 and the `grilling` skill from [mattpocock/skills](https://github.com/mattpocock/skills). `openpowers init` checks all of them and tells you what is missing.
+
+```bash
+git clone https://github.com/likemetwice/openpowers ~/openpowers
+ln -s ~/openpowers/bin/openpowers ~/.local/bin/openpowers
+cd my-project && openpowers init
+```
+
+Then ask your agent: `use openpowers-grill for add-csv-export`.
