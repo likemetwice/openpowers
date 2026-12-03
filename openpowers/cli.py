@@ -12,10 +12,13 @@ from openpowers import agents, gates, schema
 
 # Executables that must be on PATH, with how to install each one.
 REQUIRED_COMMANDS = {
-    "openspec": "run `npm install -g @fission-ai/openspec`",
+    "openspec": "run `npm install -g @fission-ai/openspec`, or the installer",
     "npx": "install Node.js from https://nodejs.org",
     "python3": "install Python 3 from https://www.python.org",
 }
+
+# The one-command installer (ADR-0021); init only checks and points here.
+INSTALLER = "curl -fsSL https://raw.githubusercontent.com/likemetwice/openpowers/main/install.sh | bash"
 
 SUPERPOWERS_SPEC = "superpowers@git+https://github.com/obra/superpowers.git"
 
@@ -82,7 +85,7 @@ def check_dependencies(project, home):
         missing += 1
         print(
             f'error: superpowers plugin not configured; add "{SUPERPOWERS_SPEC}" '
-            'to "plugins" in .opencode/opencode.json',
+            'to "plugins" in .opencode/opencode.json, or run the installer',
             file=sys.stderr,
         )
     else:
@@ -91,9 +94,11 @@ def check_dependencies(project, home):
     skill = find_skill("grilling", project, home)
     if skill is None:
         missing += 1
-        print(f"error: grilling skill not found; install it from {GRILLING_SOURCE}", file=sys.stderr)
+        print(f"error: grilling skill not found; install it from {GRILLING_SOURCE}, or run the installer", file=sys.stderr)
     else:
         print(f"ok: grilling {skill}")
+    if missing:
+        print(f"installer: {INSTALLER}", file=sys.stderr)
     return missing
 
 

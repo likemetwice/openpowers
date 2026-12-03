@@ -121,6 +121,11 @@ class InitChecksCommands(InitTest):
         self.assertEqual(result.returncode, 1)
         for name in REQUIRED:
             self.assertIn(f"error: {name} not found", result.stderr)
+        self.assertIn("installer: curl -fsSL https://raw.githubusercontent.com/likemetwice/openpowers/main/install.sh | bash", result.stderr)
+
+    def test_no_installer_hint_when_nothing_is_missing(self):
+        self.box.add_commands(REQUIRED)
+        self.assertNotIn("installer:", self.box.run_init().stderr)
 
     def test_fails_when_one_command_missing(self):
         self.box.add_commands(["openspec", "python3"])

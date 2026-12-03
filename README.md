@@ -44,11 +44,17 @@ Every step stops for your review. Nothing runs on autopilot.
 
 ## 🚀 Quick start
 
-You need [opencode](https://opencode.ai) with the [superpowers](https://github.com/obra/superpowers) plugin, the [OpenSpec](https://github.com/Fission-AI/OpenSpec) CLI, Node.js, Python 3 and the `grilling` skill from [mattpocock/skills](https://github.com/mattpocock/skills). `openpowers init` checks all of them and tells you what is missing.
+You need [opencode](https://opencode.ai), git, Python 3 and Node.js. Install openpowers:
 
 ```bash
-git clone https://github.com/likemetwice/openpowers ~/openpowers
-ln -s ~/openpowers/bin/openpowers ~/.local/bin/openpowers
+curl -fsSL https://raw.githubusercontent.com/likemetwice/openpowers/main/install.sh | bash
+```
+
+It also offers to install what openpowers builds on: the [OpenSpec](https://github.com/Fission-AI/OpenSpec) CLI, the [superpowers](https://github.com/obra/superpowers) plugin and the `grilling` skill from [mattpocock/skills](https://github.com/mattpocock/skills). Run it again to update.
+
+Then set up your project:
+
+```bash
 cd my-project && openpowers init
 ```
 
