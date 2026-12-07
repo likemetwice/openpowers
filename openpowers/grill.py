@@ -2,10 +2,16 @@
 
 import re
 
+METHOD = "Method"
 REQUEST = "Request"
 # Section heading -> the ID prefix every line in it must carry.
 ID_SECTIONS = {"Decisions": "D", "Out of scope": "X", "Constraints": "C"}
-SECTIONS = [REQUEST, *ID_SECTIONS]
+SECTIONS = [METHOD, REQUEST, *ID_SECTIONS]
+
+# The skills a grill interview may run through (ADR-0025).
+METHODS = ("grilling", "brainstorming", "explore")
+# With the brainstorming method, every entry ends with a verbatim quote from brainstorm.md.
+SOURCE_QUOTE = re.compile(r' \(source: "(.+)"\)$')
 
 
 def sections(text):
@@ -26,6 +32,9 @@ def check(text):
     found = sections(text)
     problems = [f"missing section `## {name}`" for name in SECTIONS if name not in found]
 
+    if METHOD in found and found[METHOD] not in [[m] for m in METHODS]:
+        problems.append(f"`## {METHOD}` must be one line: {', '.join(f'`{m}`' for m in METHODS)}")
+
     if REQUEST in found and not found[REQUEST]:
         problems.append("`## Request` is empty")
 
@@ -42,6 +51,30 @@ def check(text):
 
     if "Decisions" in found and not found["Decisions"]:
         problems.append("`## Decisions` has no decisions")
+    return problems
+
+
+def method(text):
+    """The method in `## Method`, or None if it is not exactly one known method."""
+    lines = sections(text).get(METHOD, [])
+    return lines[0] if len(lines) == 1 and lines[0] in METHODS else None
+
+
+def normalize(text):
+    """Text with every run of whitespace as one space, so line wraps do not break a quote."""
+    return " ".join(text.split())
+
+
+def quote_problems(text, source):
+    """Every entry ends with a source quote that occurs in `source` (brainstorm.md)."""
+    haystack = normalize(source)
+    problems = []
+    for entry_id, entry in entries(text).items():
+        quote = SOURCE_QUOTE.search(entry)
+        if not quote:
+            problems.append(f'{entry_id} has no source quote; end it with (source: "<quote from brainstorm.md>")')
+        elif normalize(quote.group(1)) not in haystack:
+            problems.append(f"{entry_id}: source quote not found in brainstorm.md: {quote.group(1)!r}")
     return problems
 
 

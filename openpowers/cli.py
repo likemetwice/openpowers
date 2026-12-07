@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from openpowers import brainstorming, gates, schema, skills, superpowers
+from openpowers import brainstorming, gates, grill, schema, skills, superpowers
 from openpowers.skills import find_skill
 
 # Executables that must be on PATH, with how to install each one.
@@ -133,6 +133,14 @@ def gate(args):
     if run is None:
         print(f"error: {args.command} --{when} is not implemented yet", file=sys.stderr)
         return 1
+    if args.command == "grill" and args.pre:
+        if args.method is None:
+            print("error: grill --pre needs --method: " + ", ".join(grill.METHODS), file=sys.stderr)
+            return 2
+        return run(Path.cwd(), args.change, args.method)
+    if getattr(args, "method", None) is not None:
+        print("error: --method is only for grill --pre", file=sys.stderr)
+        return 2
     return run(Path.cwd(), args.change)
 
 
@@ -152,5 +160,7 @@ def main(argv=None):
         when = step.add_mutually_exclusive_group(required=True)
         when.add_argument("--pre", action="store_true", help="check that the step may start")
         when.add_argument("--post", action="store_true", help="check the step's output and record evidence")
+        if name == "grill":
+            step.add_argument("--method", choices=grill.METHODS, help="skill the interview runs through (--pre only)")
     args = parser.parse_args(argv)
     return init(args) if args.command == "init" else gate(args)

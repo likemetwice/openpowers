@@ -15,17 +15,23 @@ TEMPLATES = Path(__file__).parent / "templates"
 GRILL_ARTIFACT = """\
   - id: grill
     generates: grill.md
-    description: The user's requirements, agreed in a grilling session before any spec is written
+    description: The user's requirements, agreed in a grill interview before any spec is written
     template: grill.md
     instruction: |
-      Record what the user decided in the grilling session. Do not add decisions
+      Record what the user decided in the grill interview. Do not add decisions
       the user did not make.
 
       Fill every section of the template:
+      - Method: one line, the method the interview ran through: `grilling`,
+        `brainstorming` or `explore`.
       - Request: the user's original request, in their words.
       - Decisions: one line per decision, `- D<n>: <decision>`, numbered from D1.
       - Out of scope: one line per excluded item, `- X<n>: <item>`.
       - Constraints: one line per constraint, `- C<n>: <constraint>`.
+
+      With the `brainstorming` method, take every entry from brainstorm.md in this
+      change and end it with a verbatim quote from that file that says it:
+      `- D1: <decision> (source: "<quote>")`.
 
       Leave Out of scope or Constraints empty only if there is nothing to list.
       Never reuse or renumber an ID: specs cite them in `Traces:` lines.

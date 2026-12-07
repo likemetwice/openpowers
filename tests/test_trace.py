@@ -8,6 +8,10 @@ from pathlib import Path
 from openpowers import schema, trace
 
 GRILL = """\
+## Method
+
+grilling
+
 ## Request
 
 Export todos to CSV.
