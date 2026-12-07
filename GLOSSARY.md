@@ -2,7 +2,7 @@
 
 The adapter process that composes openspec and superpowers into one development flow without forking either framework.
 
-Flow: init → grill → propose → spec-review → update-change (→ spec-review again until PASS) → plan → apply → archive; explore is optional before grill.
+Flow: init → grill → propose → spec-review → update-change (→ spec-review again until PASS) → plan → apply → archive.
 
 ## Language
 
@@ -15,8 +15,16 @@ A deterministic check after an **openpowers** step that the declared artifacts e
 _Avoid_: validation, smoke test, sanity check
 
 **Grill artifact**:
-`grill.md`, written in the orchestrator's session after the `grilling` skill interviews the user, before propose; lists the user's request, decisions, out-of-scope items and constraints.
+`grill.md`, written in the orchestrator's session after a **Grill method** interviews the user, before propose; lists the method, the user's request, decisions, out-of-scope items and constraints. Its format is the same whatever the method.
 _Avoid_: review notes, feedback, comments
+
+**Grill method**:
+The skill the user picks to run the grill interview, one of a fixed three: `grilling`, `brainstorming` (through the generated `openpowers-brainstorming`) or `explore` (`openspec-explore`). Recorded in `grill.md` under `## Method`.
+_Avoid_: grill skill, interview mode, framework
+
+**Source quote**:
+`(source: "<quote>")` at the end of a `grill.md` entry when the method is `brainstorming`: a verbatim quote from `brainstorm.md` that the grill gate finds in that file.
+_Avoid_: citation, reference
 
 **Decision ID**:
 A stable ID in `grill.md`: `D<n>` for a decision, `X<n>` for an out-of-scope item, `C<n>` for a constraint.

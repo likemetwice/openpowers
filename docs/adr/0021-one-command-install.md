@@ -1,6 +1,6 @@
 # openpowers installs with one command
 
-**Status**: accepted (amends 0009 and 0015, amended by 0024)
+**Status**: accepted (amends 0009 and 0015, amended by 0024 and 0025)
 
 openpowers is a framework for opencode, and opencode is the user's tool: openpowers assumes it is installed and never installs it. Everything else is installed by one command:
 

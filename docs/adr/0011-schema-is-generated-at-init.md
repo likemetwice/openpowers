@@ -1,6 +1,6 @@
 # The openpowers schema is generated at init
 
-**Status**: accepted
+**Status**: accepted (amended by 0025)
 
 `openpowers init` builds the project-local schema `openpowers` from the installed openspec: `openspec schema fork spec-driven openpowers --force`, then removes the `tasks` artifact, the `apply` block and `templates/tasks.md`, adds a first artifact `grill` (`generates: grill.md`, template with Decisions `D<n>`, Out of scope `X<n>`, Constraints `C<n>`), sets `proposal.requires: [grill]`, appends the Traces rule to the `specs` instruction and adds `grill` to `specs.requires`, and finally runs `openspec schema validate openpowers`. The Traces rule:
 

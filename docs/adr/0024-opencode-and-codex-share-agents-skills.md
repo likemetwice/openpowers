@@ -1,6 +1,6 @@
 # opencode and Codex are both supported and share .agents/skills
 
-**Status**: accepted (supersedes 0016, amends 0009, 0015 and 0021)
+**Status**: accepted (supersedes 0016, amends 0009, 0015 and 0021, amended by 0025)
 
 openpowers supports two harnesses: opencode and OpenAI Codex CLI. The flow, the skills and the gates are the same for both (0023 left nothing harness-specific in them). Both harnesses load skills from `.agents/skills` in the project and from `~/.agents/skills` globally, so neither `openpowers init` nor `install.sh` asks which harness the user has.
 
