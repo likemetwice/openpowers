@@ -344,7 +344,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
       </div>
       <div class="card reveal d2">
         <h3>Init your project</h3>
-        <p>Checks every dependency, runs <code>openspec init</code> if needed, generates the <code>openpowers</code> schema, and installs the skills and the <code>spec-reviewer</code> agent.</p>
+        <p>Checks every dependency, runs <code>openspec init</code> if needed, generates the <code>openpowers</code> schema, and installs the skills.</p>
 <pre class="snip"><span class="p">$</span> cd my-project
 <span class="p">$</span> openpowers init
 <span class="c">ok: openspec /opt/homebrew/bin/openspec</span>
@@ -352,7 +352,6 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
 <span class="c">ok: grilling ~/.agents/skills/grilling</span>
 <span class="c">ok: openspec initialized for opencode</span>
 <span class="c">ok: schema openpowers …</span>
-<span class="c">ok: agents spec-reviewer in opencode.json</span>
 <span class="c">ok: skills openpowers-apply, … in .opencode/skills</span></pre>
       </div>
     </div>
@@ -364,7 +363,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
   <div class="wrap">
     <p class="kicker reveal">The flow, step by step</p>
     <h2 class="reveal">Follow one change from idea to PR.</h2>
-    <p class="sub reveal">Our example change is <code>add-csv-export</code> for a small todo CLI. Each step is a skill you ask your agent to run. Each step is wrapped in two gates and ends with you reviewing the result.</p>
+    <p class="sub reveal">Our example change is <code>add-csv-export</code> for a small todo CLI. Each step is a skill you ask your agent to run. Each step is wrapped in two gates and ends with you reviewing the result. Every step reads what it needs from <code>openspec/changes/add-csv-export/</code>, so you can start each one in a fresh session: the context stays small and nothing gets lost to compaction.</p>
 
     <div class="steps" id="steps-list">
       <div class="rail"><div class="rail-fill" id="rail-fill"></div></div>
@@ -448,8 +447,8 @@ The `done` column SHALL be written as
       <!-- 3 SPEC-REVIEW -->
       <article class="step" id="s-review">
         <div class="dot">3</div>
-        <h3 class="reveal">spec-review <span class="tag">fresh subagent · spec-reviewer</span></h3>
-        <p class="what reveal">A script has already checked coverage. Now a <b>clean-context</b> <code>spec-reviewer</code> subagent checks meaning: does each requirement say what the decision says? Could a builder implement it without asking? It may write only one file. You read a short report, not the whole spec.</p>
+        <h3 class="reveal">spec-review <span class="tag">fresh session · your agent</span></h3>
+        <p class="what reveal">A script has already checked coverage. Now, in a <b>fresh session</b> that never saw the spec being written, your agent checks meaning: does each requirement say what the decision says? Could a builder implement it without asking? It may write only one file, and the gate checks that. You read a short report, not the whole spec.</p>
         <div class="say reveal"><span>You say</span><span class="mono">use openpowers-spec-review for add-csv-export</span></div>
         <div class="panes">
           <div class="reveal">
@@ -470,7 +469,8 @@ CHANGES_REQUIRED
             <div class="gate-box">
               <ul class="checks">
                 <li><span><span class="phase">--pre</span>propose passed and the change still passes every check</span></li>
-                <li><span><span class="phase">--pre</span>writes the reviewer's brief: traceability table + superpowers builder check</span></li>
+                <li><span><span class="phase">--pre</span>writes the review brief: rubric, traceability table + superpowers builder check; removes the last report and hashes the change</span></li>
+                <li><span><span class="phase">--post</span>a new report exists and the change is exactly as <code>--pre</code> hashed it</span></li>
                 <li><span><span class="phase">--post</span>report format: verdict, <code>F&lt;n&gt;</code> findings tied to an ID, <code>Q&lt;n&gt;</code> questions</span></li>
                 <li><span><span class="phase">--post</span><code>PASS</code> only with zero findings; hashes of every reviewed file recorded</span></li>
               </ul>

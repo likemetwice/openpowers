@@ -1,6 +1,6 @@
 # No automatic spec-review fix loop
 
-**Status**: accepted (amended by 0013)
+**Status**: accepted (amended by 0013, 0023)
 
 There is no automatic cycle of "spec-review → spec edit → spec-review": the `spec-reviewer` cannot change specs. It writes `openspec/changes/<name>/spec-review.md`:
 

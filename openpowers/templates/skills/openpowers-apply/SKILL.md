@@ -15,4 +15,5 @@ You run the apply step of openpowers for one change.
 4. Run `openpowers apply --change <change> --post`. If tasks are missing from the ledger or the tests
    fail, continue the work with SDD, copy the ledger again, and run it again.
 5. Show the user the commits, the test result, every `Ruling:` line from the ledger, and the next
-   step, `openpowers-archive` for this change. Stop there.
+   step, `openpowers-archive` for this change. Suggest starting it in a fresh session: everything
+   it needs is in `openspec/changes/<change>/`. Stop there.

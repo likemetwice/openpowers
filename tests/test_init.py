@@ -275,6 +275,16 @@ class InitGeneratesSchema(InitTest):
         self.assertIn("schema fork spec-driven openpowers --force --json", calls)
         self.assertEqual(calls[-1], "schema validate openpowers --json")
 
+    def test_installs_skills_and_leaves_opencode_config_alone(self):
+        config = self.box.project / ".opencode" / "opencode.json"
+        before = config.read_text()
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ok: skills openpowers-apply, ", result.stdout)
+        self.assertNotIn("ok: agents", result.stdout)
+        self.assertEqual(config.read_text(), before)
+        self.assertFalse((self.box.project / ".opencode" / "prompts").exists())
+
     def test_adds_traces_rule_to_specs_and_leaves_config_alone(self):
         config = self.box.write_config(self.box.project / "openspec" / "config.yaml", "schema: spec-driven\n")
         result = self.box.run_init()

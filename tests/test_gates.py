@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from openpowers import schema
+from openpowers import gates, schema
 from tests.test_grill import VALID
 from tests.test_spec_review import CHANGES, PASS
 from tests.test_trace import GRILL, SPEC
@@ -181,6 +181,7 @@ class SpecReviewPost(GateTest):
         (self.change / "grill.md").write_text(VALID)
         (self.change / "specs" / "export").mkdir(parents=True)
         (self.change / "specs" / "export" / "spec.md").write_text("## ADDED Requirements\n")
+        gates.snapshot_review(self.project, CHANGE)
 
     def post(self, report):
         if report is not None:
@@ -217,6 +218,32 @@ class SpecReviewPost(GateTest):
         self.assertIn("F1 points at D9, which is not in grill.md", result.stderr)
 
     def test_missing_report_fails(self):
+        result = self.post(None)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"openspec/changes/{CHANGE}/spec-review.md not found", result.stderr)
+
+    def test_fails_when_no_review_was_started(self):
+        (self.project / ".openpowers" / "evidence" / CHANGE / "spec-review-pre.json").unlink()
+        result = self.post(PASS)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"no review started; run `openpowers spec-review --change {CHANGE} --pre` first", result.stderr)
+
+    def test_fails_when_the_review_edited_a_spec(self):
+        (self.change / "specs" / "export" / "spec.md").write_text("## ADDED Requirements\n\nedited\n")
+        result = self.post(PASS)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"openspec/changes/{CHANGE}/specs/export/spec.md changed since `openpowers spec-review --pre`", result.stderr)
+
+    def test_fails_when_the_review_added_a_spec(self):
+        (self.change / "specs" / "import").mkdir()
+        (self.change / "specs" / "import" / "spec.md").write_text("## ADDED Requirements\n")
+        result = self.post(PASS)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"openspec/changes/{CHANGE}/specs/import/spec.md changed since", result.stderr)
+
+    def test_starting_a_review_removes_the_last_report(self):
+        (self.change / "spec-review.md").write_text(CHANGES)
+        gates.snapshot_review(self.project, CHANGE)
         result = self.post(None)
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"openspec/changes/{CHANGE}/spec-review.md not found", result.stderr)
@@ -353,6 +380,7 @@ class UpdateChangePostWithRealOpenspec(RealChange):
 
     def setUp(self):
         super().setUp()
+        gates.snapshot_review(self.project, CHANGE)
         self.write("spec-review.md", self.REVIEW)
         self.assertEqual(self.gate("spec-review", "--post").returncode, 0)
 
@@ -401,6 +429,7 @@ class UpdateChangePostWithRealOpenspec(RealChange):
 @unittest.skipUnless(shutil.which("openspec"), "openspec is not installed")
 class PlanPreWithRealOpenspec(RealChange):
     def review(self, report):
+        gates.snapshot_review(self.project, CHANGE)
         self.write("spec-review.md", report)
         self.assertEqual(self.gate("spec-review", "--post").returncode, 0)
 
@@ -442,6 +471,7 @@ class PlanPreWithRealOpenspec(RealChange):
 class PlanPostWithRealOpenspec(RealChange):
     def setUp(self):
         super().setUp()
+        gates.snapshot_review(self.project, CHANGE)
         self.write("spec-review.md", PASS)
         self.assertEqual(self.gate("spec-review", "--post").returncode, 0)
 
@@ -483,6 +513,7 @@ class ApplyPreWithRealOpenspec(RealChange):
         super().setUp()
         from tests.test_plan import PLAN
 
+        gates.snapshot_review(self.project, CHANGE)
         self.write("spec-review.md", PASS)
         self.assertEqual(self.gate("spec-review", "--post").returncode, 0)
         self.write("plan.md", PLAN)
@@ -531,6 +562,7 @@ class ApplyPreWithRealOpenspec(RealChange):
 class ApplyPostWithRealOpenspec(RealChange):
     def setUp(self):
         super().setUp()
+        gates.snapshot_review(self.project, CHANGE)
         self.write("spec-review.md", PASS)
         self.assertEqual(self.gate("spec-review", "--post").returncode, 0)
         self.use_test_command("true")
@@ -604,6 +636,7 @@ class ArchiveWithRealOpenspec(RealChange):
         super().setUp()
         from tests.test_plan import PLAN
 
+        gates.snapshot_review(self.project, CHANGE)
         self.write("spec-review.md", PASS)
         self.assertEqual(self.gate("spec-review", "--post").returncode, 0)
         self.write("plan.md", PLAN.replace("`python3 -m unittest`", "`true`"))
@@ -687,14 +720,33 @@ class SpecReviewPreWithRealOpenspec(RealChange):
         self.assertEqual(self.gate("propose", "--post").returncode, 0)
         result = self.gate("spec-review", "--pre")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f"next: start the spec-reviewer subagent with: Read {self.prompt} and follow it.", result.stdout)
+        self.assertIn(f"next: write spec-review.md by following {self.prompt}", result.stdout)
         text = self.prompt.read_text()
+        self.assertIn("never from anything said earlier in your conversation", text)
+        self.assertIn("## Format of spec-review.md", text)
+        self.assertNotIn("subagent", text)
         self.assertIn(f"- {self.change / 'grill.md'}", text)
         self.assertIn(f"- {self.change / 'specs/export/spec.md'}", text)
         self.assertIn("| specs/export/spec.md: ADDED Requirement 'Export to CSV' | D1, D2 |", text)
         self.assertIn("You are a talented software engineer. Read these files of the openspec change", text)
         self.assertNotIn("[DOMAIN", text)
         self.assertIn(f"Write {self.change / 'spec-review.md'}. Do not edit any other file.", text)
+
+    def test_a_report_left_from_the_last_review_cannot_pass(self):
+        self.gate("propose", "--post")
+        self.write("spec-review.md", PASS)
+        self.assertEqual(self.gate("spec-review", "--pre").returncode, 0)
+        result = self.gate("spec-review", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"openspec/changes/{CHANGE}/spec-review.md not found", result.stderr)
+
+    def test_a_report_written_after_pre_passes(self):
+        self.gate("propose", "--post")
+        self.assertEqual(self.gate("spec-review", "--pre").returncode, 0)
+        self.write("spec-review.md", PASS)
+        result = self.gate("spec-review", "--post")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"next: openpowers plan --change {CHANGE} --pre", result.stdout)
 
     def test_fails_without_propose_evidence(self):
         result = self.gate("spec-review", "--pre")

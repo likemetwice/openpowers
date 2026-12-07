@@ -18,4 +18,5 @@ You run the update-change step of openpowers for one change. The user decides; y
    it implements in a `Traces:` line.
 5. Run `openpowers update-change --change <change> --post`. If it reports errors, fix proposal,
    specs or design and run it again.
-6. Show the user what changed and the next step, `openpowers-spec-review` for this change. Stop there.
+6. Show the user what changed and the next step, `openpowers-spec-review` for this change. Suggest
+   starting it in a fresh session: everything it needs is in `openspec/changes/<change>/`. Stop there.

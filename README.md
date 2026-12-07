@@ -31,7 +31,7 @@ Then it adds a script-checked gate to every step. Your agent can't make things u
 
 - 🔥 **Your decisions first.** The agent interviews you before any spec exists, and every decision gets an ID.
 - 🔗 **Nothing lost.** Every requirement cites your decision, and a script catches the ones left out.
-- 👀 **Fresh-eyes review.** A reviewer with a clean context checks the spec against what you decided.
+- 👀 **Fresh-eyes review.** A fresh session that never saw the spec being written checks it against what you decided.
 - 🧪 **Proven, not promised.** openpowers checks the commits and runs your tests itself.
 - 🧩 **Zero forks.** OpenSpec, superpowers and `grilling` stay stock and update on their own.
 
@@ -59,11 +59,13 @@ openpowers init
 |---|---|---|
 | 🔥 | `openpowers-grill` | interviews you and writes down your decisions |
 | 📝 | `openpowers-propose` | drafts the specs, each requirement traced to a decision |
-| 👀 | `openpowers-spec-review` | a fresh reviewer checks the specs against your decisions |
+| 👀 | `openpowers-spec-review` | checks the specs against your decisions, with fresh eyes |
 | 🛠️ | `openpowers-update-change` | applies your answers to the review |
 | 🗺️ | `openpowers-plan` | writes a test-first plan that covers every requirement |
 | 🧪 | `openpowers-apply` | builds it task by task and proves the tests pass |
 | 📦 | `openpowers-archive` | merges the specs and archives the change |
+
+💡 Start each step in a fresh session: everything it needs is already in the change's files.
 
 ## 🧩 Compatibility
 

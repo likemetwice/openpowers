@@ -18,4 +18,6 @@ argues from them.
    Never edit grill.md, proposal, specs or design in this step.
 3. Run `openpowers plan --change <change> --post`. If it reports errors, fix plan.md and run it again.
 4. Show the user a short summary of the plan and the next step, `openpowers-apply` for this change,
-   which runs the plan with subagent-driven development. Do not start implementing. Stop there.
+   which runs the plan with subagent-driven development. Do not start implementing.
+   Suggest starting it in a fresh session: everything it needs is in `openspec/changes/<change>/`.
+   Stop there.

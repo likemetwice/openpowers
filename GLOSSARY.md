@@ -27,12 +27,8 @@ The deterministic check that every `D<n>` is cited by a Requirement's `Traces:` 
 _Avoid_: coverage report, lint
 
 **Spec review artifact**:
-`spec-review.md`, written by the `spec-reviewer`: a `PASS` | `CHANGES_REQUIRED` verdict, findings (defects with an obvious fix) and questions (gaps only the user can close). The hashes of the files it reviewed are kept in the spec-review evidence.
+`spec-review.md`, written in the spec-review step's own session: a `PASS` | `CHANGES_REQUIRED` verdict, findings (defects with an obvious fix) and questions (gaps only the user can close). The hashes of the files it reviewed are kept in the spec-review evidence.
 _Avoid_: grill report, feedback
-
-**Role**:
-A named agent in `opencode.json` with an assigned model and system prompt: `architector`, `spec-reviewer`, `developer` or `code-reviewer`.
-_Avoid_: subagent, persona, actor
 
 **Step**:
 One explicitly invoked **openpowers** command that ends at a user review point; steps are never chained into an automatic pipeline.

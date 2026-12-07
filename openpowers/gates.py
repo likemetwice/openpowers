@@ -174,11 +174,38 @@ def propose_post(project, change):
     return finish("propose", "post", problems, evidence.write(project, change, "propose", problems, files))
 
 
-def spec_review_prompt(project, change):
-    """The task the spec-reviewer subagent gets: files to read, the traceability table, the builder check."""
+def review_inputs(project, change):
+    """The files a spec review reads and must leave unchanged."""
     directory = change_dir(project, change)
     specs = sorted((directory / "specs").glob("**/spec.md"))
-    files = [directory / "grill.md", directory / "proposal.md", directory / "design.md", *specs]
+    return [directory / "grill.md", directory / "proposal.md", directory / "design.md", *specs]
+
+
+def snapshot_review(project, change):
+    """Start a review: remove the last report, so only a new one can pass, and hash what it reads."""
+    (change_dir(project, change) / "spec-review.md").unlink(missing_ok=True)
+    return evidence.write(project, change, "spec-review-pre", [], review_inputs(project, change))
+
+
+def snapshot_problems(project, change):
+    """The files the review read are the ones `--pre` hashed: same names, same content."""
+    snapshot = evidence.path(project, change, "spec-review-pre")
+    if not snapshot.is_file():
+        return [f"no review started; run `openpowers spec-review --change {change} --pre` first"]
+    record = json.loads(snapshot.read_text())
+    now = [str(f.relative_to(project)) for f in review_inputs(project, change) if f.is_file()]
+    changed = evidence.changed_files(project, record) + [n for n in now if n not in record["files"]]
+    return [
+        f"{name} changed since `openpowers spec-review --pre`; a review must not edit the change, "
+        f"so undo the edit or run --pre again"
+        for name in changed
+    ]
+
+
+def spec_review_prompt(project, change):
+    """The reviewer's task: the rubric and report format, the files to read, the traceability table, the builder check."""
+    directory = change_dir(project, change)
+    files = review_inputs(project, change)
     listing = "\n".join(f"- {f}" for f in files)
     table = "\n".join(
         f"| {label} | {', '.join(ids)} |" for label, ids in trace.check(directory).links.items()
@@ -188,9 +215,7 @@ def spec_review_prompt(project, change):
     )
     return f"""# Spec review: {change}
 
-You review the openspec change `{change}` against the user's decisions in grill.md.
-Your system prompt holds the rubric and the exact format of spec-review.md.
-
+{(schema.TEMPLATES / "prompts" / "spec-review.md").read_text()}
 ## Files
 
 {listing}
@@ -212,12 +237,11 @@ Every place you would have to guess is a question in spec-review.md.
 ## Output
 
 Write {directory / "spec-review.md"}. Do not edit any other file.
-Reply with only the verdict and that path.
 """
 
 
 def spec_review_pre(project, change):
-    """propose passed and the change still passes its checks; write the reviewer's prompt file."""
+    """propose passed and the change still passes its checks; write the review prompt and start the review."""
     problems = project_problems(project) or change_problems(project, change)
     if not problems:
         problems = evidence_problems(project, change, "propose") or spec_problems(project, change)[0]
@@ -228,22 +252,23 @@ def spec_review_pre(project, change):
             text = spec_review_prompt(project, change)
             prompt.parent.mkdir(parents=True, exist_ok=True)
             prompt.write_text(text)
+            snapshot_review(project, change)
         except superpowers.SuperpowersError as error:
             problems = [str(error)]
     code = finish("spec-review", "pre", problems)
     if code == 0:
-        print(f"next: start the spec-reviewer subagent with: Read {prompt} and follow it.")
+        print(f"next: write spec-review.md by following {prompt}")
     return code
 
 
 def spec_review_post(project, change):
-    """spec-review.md has the right format; record it with the hashes of the files it reviewed."""
+    """The review left the change as `--pre` found it and spec-review.md has the right format; record it."""
     problems = change_problems(project, change)
     if problems:
         return finish("spec-review", "post", problems)
     directory = change_dir(project, change)
     report = directory / "spec-review.md"
-    problems = grill_problems(project, change)[0]
+    problems = snapshot_problems(project, change) + grill_problems(project, change)[0]
     if not report.is_file():
         problems.append(f"{report.relative_to(project)} not found")
     elif not problems:

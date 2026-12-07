@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from openpowers import agents, gates, schema
+from openpowers import gates, schema, skills
 
 # Executables that must be on PATH, with how to install each one.
 REQUIRED_COMMANDS = {
@@ -125,10 +125,8 @@ def init(_args):
     try:
         path = schema.generate(project)
         print(f"ok: schema {schema.NAME} {path}")
-        path = agents.install(project)
-        print(f"ok: agents {', '.join(agents.ROLES)} in {path}")
-        print(f"ok: skills {', '.join(agents.install_skills(project))} in .opencode/skills")
-    except (schema.SchemaError, agents.AgentsError) as error:
+        print(f"ok: skills {', '.join(skills.install(project))} in .opencode/skills")
+    except schema.SchemaError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     return 0

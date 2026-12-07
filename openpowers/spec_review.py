@@ -1,4 +1,4 @@
-"""Deterministic format check for spec-review.md, the spec-reviewer's report (ADR-0005, ADR-0013).
+"""Deterministic format check for spec-review.md, the spec review's report (ADR-0005, ADR-0013).
 
 A finding is a defect with an obvious fix; a question is a gap only the user can close.
 """

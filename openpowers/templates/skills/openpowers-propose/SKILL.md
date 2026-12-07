@@ -15,4 +15,5 @@ the specs must implement exactly that.
    or design and run it again. If a decision cannot be traced without changing grill.md, stop
    and tell the user.
 4. Show the user a short summary of the change and the next step, `openpowers-spec-review` for
-   this change. Stop there.
+   this change. Suggest starting it in a fresh session: everything it needs is in
+   `openspec/changes/<change>/`. Stop there.
