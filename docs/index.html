@@ -320,27 +320,26 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
 <section id="install" style="background:var(--bg-2);border-block:1px solid var(--line)">
   <div class="wrap">
     <p class="kicker reveal">Step 0 · Install</p>
-    <h2 class="reveal">Three commands to a gated project.</h2>
-    <p class="sub reveal">openpowers is a tiny Python CLI (stdlib only) plus thin skills for <a href="https://opencode.ai">opencode</a>. It installs nothing behind your back: <code>init</code> checks your toolbox and tells you exactly what is missing.</p>
+    <h2 class="reveal">Two commands to a gated project.</h2>
+    <p class="sub reveal">openpowers is a tiny Python CLI (stdlib only) plus thin skills for <a href="https://opencode.ai">opencode</a> and <a href="https://github.com/openai/codex">Codex</a>. Both load skills from <code>.agents/skills</code>, so one install serves both. It installs nothing behind your back: the installer lists what is missing and asks first.</p>
     <div class="install">
       <div class="card reveal">
         <h3>Bring the toolbox</h3>
         <ul class="deps">
-          <li><a href="https://opencode.ai">opencode</a>, the harness</li>
-          <li>Node.js (<code>npx</code>) and Python 3</li>
-          <li>OpenSpec CLI</li>
-          <li>superpowers plugin in <code>opencode.json</code></li>
-          <li><code>grilling</code> skill from <a href="https://github.com/mattpocock/skills">mattpocock/skills</a></li>
+          <li><a href="https://opencode.ai">opencode</a> or <a href="https://github.com/openai/codex">Codex</a>, the harness</li>
+          <li>git, Node.js (<code>npx</code>) and Python 3</li>
         </ul>
-<pre class="snip"><span class="p">$</span> npm install -g @fission-ai/openspec</pre>
-<pre class="snip"><span class="c">// opencode.json</span>
-{ "plugin": ["superpowers@git+https://github.com/obra/superpowers.git"] }</pre>
+        <p>Everything else comes with the installer.</p>
       </div>
       <div class="card reveal d1">
-        <h3>Clone and link</h3>
-        <p>Like OpenSpec, the CLI lives in one clone and updates with <code>git pull</code>. Nothing of it is copied into your projects.</p>
-<pre class="snip"><span class="p">$</span> git clone https://github.com/likemetwice/openpowers ~/openpowers
-<span class="p">$</span> ln -s ~/openpowers/bin/openpowers ~/.local/bin/openpowers</pre>
+        <h3>Run the installer</h3>
+        <p>It clones openpowers to <code>~/.openpowers</code>, links the CLI, and offers to install OpenSpec, superpowers and the <code>grilling</code> skill. Run it again to update.</p>
+<pre class="snip"><span class="p">$</span> curl -fsSL https://raw.githubusercontent.com/likemetwice/openpowers/main/install.sh | bash
+<span class="c">Missing dependencies:</span>
+<span class="c">  grilling: npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y</span>
+<span class="c">  superpowers: npx skills@latest add obra/superpowers -a universal -g -y</span>
+<span class="c">Install them? [Y/n]</span>
+<span class="c">ok: openpowers is ready</span></pre>
       </div>
       <div class="card reveal d2">
         <h3>Init your project</h3>
@@ -348,11 +347,11 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
 <pre class="snip"><span class="p">$</span> cd my-project
 <span class="p">$</span> openpowers init
 <span class="c">ok: openspec /opt/homebrew/bin/openspec</span>
-<span class="c">ok: superpowers opencode.json</span>
+<span class="c">ok: superpowers ~/.agents/skills/brainstorming</span>
 <span class="c">ok: grilling ~/.agents/skills/grilling</span>
-<span class="c">ok: openspec initialized for opencode</span>
+<span class="c">ok: openspec initialized</span>
 <span class="c">ok: schema openpowers …</span>
-<span class="c">ok: skills openpowers-apply, … in .opencode/skills</span></pre>
+<span class="c">ok: skills openpowers-apply, … in .agents/skills</span></pre>
       </div>
     </div>
   </div>

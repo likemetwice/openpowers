@@ -149,7 +149,8 @@ class InitChecksSuperpowers(InitTest):
     def assert_missing(self):
         result = self.box.run_init()
         self.assertEqual(result.returncode, 1)
-        self.assertIn("error: superpowers plugin not configured", result.stderr)
+        self.assertIn("error: superpowers not found", result.stderr)
+        self.assertIn("npx skills@latest add obra/superpowers -a universal -g -y", result.stderr)
 
     def test_v2_plugins_key_in_project_dot_opencode(self):
         self.assert_found_in(
@@ -163,6 +164,9 @@ class InitChecksSuperpowers(InitTest):
         self.assert_found_in(
             self.box.write_config(self.box.home / ".config" / "opencode" / "opencode.json", {"plugins": [SUPERPOWERS]})
         )
+
+    def test_skills_installed_for_codex(self):
+        self.assert_found_in(self.box.add_skill(self.box.home / ".agents" / "skills", "brainstorming"))
 
     def test_missing_when_no_config(self):
         self.assert_missing()
@@ -214,7 +218,7 @@ class InitChecksGrilling(InitTest):
 
 
 class InitSetsUpOpenspec(InitTest):
-    OPENSPEC_INIT_ARGS = "init --tools opencode --scope project --no-animation --no-copilot-cloud"
+    OPENSPEC_INIT_ARGS = "init --tools agents --scope project --no-animation --no-copilot-cloud"
 
     def setUp(self):
         super().setUp()
@@ -230,7 +234,7 @@ class InitSetsUpOpenspec(InitTest):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.init_calls(), [self.OPENSPEC_INIT_ARGS])
         self.assertTrue((self.box.project / "openspec" / "config.yaml").is_file())
-        self.assertIn("ok: openspec initialized for opencode", result.stdout)
+        self.assertIn("ok: openspec initialized", result.stdout)
 
     def test_skips_openspec_init_when_already_initialized(self):
         self.box.write_config(self.box.project / "openspec" / "config.yaml", "schema: spec-driven\n")
@@ -250,7 +254,7 @@ class InitSetsUpOpenspec(InitTest):
         self.box.add_command("openspec", 'echo "boom" >&2\nexit 3')
         result = self.box.run_init()
         self.assertEqual(result.returncode, 1)
-        self.assertIn("openspec init --tools opencode", result.stderr)
+        self.assertIn("openspec init --tools agents", result.stderr)
         self.assertIn("failed: boom", result.stderr)
 
 
@@ -281,9 +285,20 @@ class InitGeneratesSchema(InitTest):
         result = self.box.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("ok: skills openpowers-apply, ", result.stdout)
+        self.assertIn(" in .agents/skills", result.stdout)
+        self.assertTrue((self.box.project / ".agents" / "skills" / "openpowers-grill" / "SKILL.md").is_file())
         self.assertNotIn("ok: agents", result.stdout)
         self.assertEqual(config.read_text(), before)
         self.assertFalse((self.box.project / ".opencode" / "prompts").exists())
+
+    def test_removes_old_copies_from_opencode_skills(self):
+        old = self.box.project / ".opencode" / "skills"
+        self.box.add_skill(old, "openpowers-grill")
+        self.box.add_skill(old, "my-skill")
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ok: removed old copies openpowers-grill from .opencode/skills", result.stdout)
+        self.assertEqual([p.name for p in old.iterdir()], ["my-skill"])
 
     def test_adds_traces_rule_to_specs_and_leaves_config_alone(self):
         config = self.box.write_config(self.box.project / "openspec" / "config.yaml", "schema: spec-driven\n")

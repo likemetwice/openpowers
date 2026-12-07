@@ -2,7 +2,7 @@
   <h1>openpowers ⚡</h1>
   <p><strong>100% of your requirements written down. 100% of them built.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/works%20with-opencode-black" alt="Works with opencode">
+    <img src="https://img.shields.io/badge/works%20with-opencode%20%C2%B7%20Codex-black" alt="Works with opencode and Codex">
     <img src="https://img.shields.io/badge/built%20on-OpenSpec%20%2B%20superpowers-6f42c1" alt="Built on OpenSpec + superpowers">
     <img src="https://img.shields.io/badge/python-3%20·%20stdlib%20only-3776ab" alt="Python 3, standard library only">
   </p>
@@ -37,7 +37,7 @@ Then it adds a script-checked gate to every step. Your agent can't make things u
 
 ## 🚀 Quick start
 
-**1. Install** (you need [opencode](https://opencode.ai), git, Python 3 and Node.js):
+**1. Install** (you need [opencode](https://opencode.ai) or [Codex](https://github.com/openai/codex), git, Python 3 and Node.js):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/likemetwice/openpowers/main/install.sh | bash
@@ -51,7 +51,7 @@ It offers to install OpenSpec, superpowers and the `grilling` skill too, then sa
 openpowers init
 ```
 
-**3. Ask your agent** in opencode: `use openpowers-grill for add-csv-export`
+**3. Ask your agent** in opencode or Codex: `use openpowers-grill for add-csv-export`
 
 ## 🔄 Workflow
 
@@ -69,7 +69,9 @@ openpowers init
 
 ## 🧩 Compatibility
 
-✅ [opencode](https://opencode.ai) · 🔜 more harnesses are on the way
+✅ [opencode](https://opencode.ai) · ✅ [Codex CLI](https://github.com/openai/codex) · 🔜 more harnesses are on the way
+
+Both load skills from `.agents/skills`, so one install serves both. If you also install the superpowers plugin, its skills show up twice; that is harmless.
 
 > **Want to see it in action?** Build one feature yourself in the browser, gates and all: **[🎮 play the walkthrough →](https://likemetwice.github.io/openpowers/walkthrough.html)** or read the **[📖 guide →](https://likemetwice.github.io/openpowers/)**
 

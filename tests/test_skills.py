@@ -11,7 +11,7 @@ class InstallSkills(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.project = Path(tmp.name)
-        self.skill = self.project / ".opencode" / "skills" / "openpowers-spec-review" / "SKILL.md"
+        self.skill = self.project / ".agents" / "skills" / "openpowers-spec-review" / "SKILL.md"
 
     def test_copies_skills(self):
         self.assertEqual(skills.install(self.project), ["openpowers-apply", "openpowers-archive", "openpowers-grill", "openpowers-plan", "openpowers-propose", "openpowers-spec-review", "openpowers-update-change"])
@@ -24,6 +24,26 @@ class InstallSkills(unittest.TestCase):
         skills.install(self.project)
         self.assertNotEqual(self.skill.read_text(), "old")
         self.assertFalse((self.skill.parent / "stale.md").exists())
+
+
+class RemoveOldCopies(unittest.TestCase):
+    """Skills an init before ADR-0024 put in .opencode/skills would show twice in opencode."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.project = Path(tmp.name)
+        self.old = self.project / ".opencode" / "skills"
+
+    def test_removes_only_openpowers_skills(self):
+        for name in ("openpowers-grill", "openpowers-plan", "my-skill"):
+            (self.old / name).mkdir(parents=True)
+            (self.old / name / "SKILL.md").write_text("x")
+        self.assertEqual(skills.remove_old_copies(self.project), ["openpowers-grill", "openpowers-plan"])
+        self.assertEqual([p.name for p in self.old.iterdir()], ["my-skill"])
+
+    def test_nothing_to_remove(self):
+        self.assertEqual(skills.remove_old_copies(self.project), [])
 
 
 class SpecReviewSkill(unittest.TestCase):

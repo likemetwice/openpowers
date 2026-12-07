@@ -1,6 +1,5 @@
-"""install.sh (ADR-0021), run for real against a temporary HOME, the local repo and stub npm/npx/opencode."""
+"""install.sh (ADR-0021, ADR-0024), run for real against a temporary HOME, the local repo and stub npm/npx."""
 
-import json
 import os
 import shutil
 import subprocess
@@ -10,7 +9,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "install.sh"
-SPEC = "superpowers@git+https://github.com/obra/superpowers.git"
+GRILLING = "npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y"
+SUPERPOWERS = "npx skills@latest add obra/superpowers -a universal -g -y"
 
 # Stubs log their arguments and do what the real command would leave behind.
 NPM = """#!/bin/sh
@@ -21,11 +21,41 @@ printf '#!/bin/sh\\n' > "$STUBS/openspec" && chmod +x "$STUBS/openspec"
 NPX = """#!/bin/sh
 echo "npx $*" >> "$HOME/calls"
 cat > /dev/null
-mkdir -p "$HOME/.config/opencode/skills/grilling" && echo skill > "$HOME/.config/opencode/skills/grilling/SKILL.md"
+case "$*" in
+  *"--skill grilling"*) skill=grilling ;;
+  *obra/superpowers*) skill=brainstorming ;;
+esac
+mkdir -p "$HOME/.agents/skills/$skill" && echo skill > "$HOME/.agents/skills/$skill/SKILL.md"
 """
 
 
+def snapshot_repo(root):
+    """A git repo holding the working tree as it is, so the installer clones the code under test, not HEAD."""
+    run = lambda *args, cwd=root: subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True)
+    run("git", "clone", "-q", str(REPO), str(root), cwd=REPO)
+    files = run("git", "ls-files", "-co", "--exclude-standard", "-z", cwd=REPO).stdout.split("\0")
+    for name in filter(None, files):
+        source, target = REPO / name, root / name
+        if source.is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+        elif target.exists():
+            target.unlink()
+    run("git", "add", "-A")
+    run("git", "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-q", "--allow-empty", "-m", "snapshot")
+
+
 class Install(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.repo = Path(tempfile.mkdtemp())
+        shutil.rmtree(cls.repo)
+        snapshot_repo(cls.repo)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.repo)
+
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root)
@@ -37,7 +67,6 @@ class Install(unittest.TestCase):
             (self.stubs / tool).symlink_to(shutil.which(tool))
         self.stub("npm", NPM)
         self.stub("npx", NPX)
-        self.config = self.home / ".config" / "opencode" / "opencode.json"
 
     def stub(self, name, body):
         path = self.stubs / name
@@ -49,7 +78,7 @@ class Install(unittest.TestCase):
             "HOME": str(self.home),
             "STUBS": str(self.stubs),
             "PATH": f"{self.home / '.local' / 'bin'}:{self.stubs}" if on_path else str(self.stubs),
-            "OPENPOWERS_REPO": str(REPO),
+            "OPENPOWERS_REPO": str(self.repo),
         }
         # A new session has no controlling terminal, as under CI: /dev/tty cannot be opened.
         command = ["/bin/bash", "-s", "--", *args] if piped else ["/bin/bash", str(SCRIPT), *args]
@@ -70,9 +99,11 @@ class Install(unittest.TestCase):
         self.assertIn("ok: openpowers cloned to", result.stdout)
         self.assertEqual(self.calls(), [
             "npm install -g @fission-ai/openspec@latest",
-            "npx skills@latest add mattpocock/skills --skill grilling -a opencode -g -y",
+            GRILLING,
+            SUPERPOWERS,
         ])
-        self.assertEqual(json.loads(self.config.read_text()), {"plugins": [SPEC]})
+        self.assertTrue((self.home / ".agents/skills/brainstorming/SKILL.md").is_file())
+        self.assertFalse((self.home / ".config").exists())
         self.assertIn("ok: openpowers is ready", result.stdout)
         self.assertIn("next: cd <your project> && openpowers init", result.stdout)
 
@@ -82,27 +113,22 @@ class Install(unittest.TestCase):
         self.assertIn("ok: installed superpowers", result.stdout)
         self.assertIn("ok: openpowers is ready", result.stdout)
 
-    def test_keeps_the_existing_config_and_its_key(self):
-        self.config.parent.mkdir(parents=True)
-        self.config.write_text(json.dumps({"model": "x", "plugin": ["other"]}))
+    def test_an_existing_opencode_plugin_counts_as_superpowers(self):
+        config = self.home / ".config" / "opencode" / "opencode.json"
+        config.parent.mkdir(parents=True)
+        config.write_text('{"plugins": ["superpowers@git+https://github.com/obra/superpowers.git"]}')
         result = self.run_install("--yes")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(self.config.read_text()), {"model": "x", "plugin": ["other", SPEC]})
-
-    def test_opencode_1_gets_the_plugin_key(self):
-        self.stub("opencode", "#!/bin/sh\necho 1.14.0\n")
-        result = self.run_install("--yes")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(self.config.read_text()), {"plugin": [SPEC]})
+        self.assertNotIn(SUPERPOWERS, self.calls())
+        self.assertNotIn("installed superpowers", result.stdout)
 
     def test_without_a_terminal_it_installs_nothing(self):
         result = self.run_install()
         self.assertEqual(result.returncode, 1)
         self.assertEqual(self.calls(), [])
-        self.assertFalse(self.config.exists())
         for line in ("  openspec: npm install -g @fission-ai/openspec@latest",
-                     "  grilling: npx skills@latest add mattpocock/skills --skill grilling -a opencode -g -y",
-                     f'  superpowers: add "{SPEC}" to the plugin list in {self.config}',
+                     f"  grilling: {GRILLING}",
+                     f"  superpowers: {SUPERPOWERS}",
                      "Nothing installed."):
             self.assertIn(line, result.stdout)
         self.assertIn("error: some dependencies are still missing", result.stderr)

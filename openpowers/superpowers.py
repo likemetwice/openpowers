@@ -1,26 +1,34 @@
-"""Read files from the superpowers plugin that opencode installed, without copying them."""
+"""Read files from the installed superpowers skills, without copying them."""
 
 import re
 
-BUILDER_CHECK = "skills/brainstorming/builder-check-prompt.md"
+from openpowers.skills import find_skill
+
+BUILDER_CHECK = "builder-check-prompt.md"
 
 
 class SuperpowersError(Exception):
-    """The installed superpowers plugin or one of its files could not be found."""
+    """The installed superpowers or one of its files could not be found."""
 
 
-def find_root(home):
-    """The newest installed superpowers package: opencode's npm cache, or a global node_modules."""
-    candidates = list(home.glob(".cache/opencode/npm/*superpowers*/*/node_modules/superpowers"))
-    candidates += [p for p in [home / ".config" / "opencode" / "node_modules" / "superpowers"] if p.is_dir()]
-    if not candidates:
-        raise SuperpowersError("installed superpowers plugin not found; start opencode once so it installs the plugin")
-    return max(candidates, key=lambda p: p.stat().st_mtime)
+def find_brainstorming(project, home):
+    """The superpowers brainstorming skill: the newest in opencode's plugin cache, else the first in a skill directory."""
+    plugins = list(home.glob(".cache/opencode/npm/*superpowers*/*/node_modules/superpowers"))
+    plugins += [p for p in [home / ".config" / "opencode" / "node_modules" / "superpowers"] if p.is_dir()]
+    if plugins:
+        return max(plugins, key=lambda p: p.stat().st_mtime) / "skills" / "brainstorming"
+    skill = find_skill("brainstorming", project, home)
+    if skill:
+        return skill.parent
+    raise SuperpowersError(
+        "superpowers not found: no brainstorming skill in a skill directory and no opencode plugin cache; "
+        "run the installer"
+    )
 
 
-def builder_check_prompt(home, domain, document):
+def builder_check_prompt(project, home, domain, document):
     """The builder-check prompt from superpowers brainstorming, with its placeholders filled."""
-    path = find_root(home) / BUILDER_CHECK
+    path = find_brainstorming(project, home) / BUILDER_CHECK
     if not path.is_file():
         raise SuperpowersError(f"{path} not found; the superpowers version may have changed")
     block = re.search(r"^```\n(.*?)^```", path.read_text(), re.MULTILINE | re.DOTALL)

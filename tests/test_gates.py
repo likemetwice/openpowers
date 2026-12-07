@@ -766,7 +766,18 @@ class SpecReviewPreWithRealOpenspec(RealChange):
         shutil.rmtree(self.home / ".cache")
         result = self.gate("spec-review", "--pre")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("installed superpowers plugin not found", result.stderr)
+        self.assertIn("superpowers not found", result.stderr)
+
+    def test_reads_builder_check_from_skills_installed_for_codex(self):
+        shutil.rmtree(self.home / ".cache")
+        brainstorming = self.home / ".agents/skills/brainstorming"
+        brainstorming.mkdir(parents=True)
+        (brainstorming / "SKILL.md").write_text("---\nname: brainstorming\n---\n")
+        (brainstorming / "builder-check-prompt.md").write_text(BUILDER_CHECK)
+        self.gate("propose", "--post")
+        result = self.gate("spec-review", "--pre")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("You are a talented software engineer.", self.prompt.read_text())
 
 
 if __name__ == "__main__":

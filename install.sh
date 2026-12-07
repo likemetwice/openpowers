@@ -10,8 +10,6 @@ set -euo pipefail
 REPO="${OPENPOWERS_REPO:-https://github.com/likemetwice/openpowers.git}"
 DIR="${OPENPOWERS_HOME:-$HOME/.openpowers}"
 BIN="${OPENPOWERS_BIN:-$HOME/.local/bin}"
-CONFIG="$HOME/.config/opencode/opencode.json"
-SUPERPOWERS="superpowers@git+https://github.com/obra/superpowers.git"
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -36,40 +34,16 @@ if cli.find_superpowers(none, home) is None:
 command_for() {
   case "$1" in
     openspec) say "npm install -g @fission-ai/openspec@latest" ;;
-    grilling) say "npx skills@latest add mattpocock/skills --skill grilling -a opencode -g -y" ;;
-    superpowers) say "add \"$SUPERPOWERS\" to the plugin list in $CONFIG" ;;
+    grilling) say "npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y" ;;
+    superpowers) say "npx skills@latest add obra/superpowers -a universal -g -y" ;;
   esac
-}
-
-# Add superpowers to the global opencode config, keeping every other key.
-add_superpowers() {
-  python3 -c '
-import json, re, shutil, subprocess, sys
-from pathlib import Path
-config, spec = Path(sys.argv[1]), sys.argv[2]
-data = json.loads(config.read_text()) if config.is_file() else {}
-if not isinstance(data, dict):
-    sys.exit(f"error: {config} is not a JSON object")
-key = next((k for k in ("plugins", "plugin") if k in data), None)
-if key is None:
-    key = "plugins"
-    if shutil.which("opencode"):
-        version = subprocess.run(["opencode", "--version"], capture_output=True, text=True).stdout
-        if re.search(r"\b1\.\d", version):
-            key = "plugin"
-if not isinstance(data.get(key, []), list):
-    sys.exit(f"error: {key!r} in {config} is not a list")
-data[key] = data.get(key, []) + [spec]
-config.parent.mkdir(parents=True, exist_ok=True)
-config.write_text(json.dumps(data, indent=2) + "\n")
-' "$CONFIG" "$SUPERPOWERS" </dev/null
 }
 
 install_one() {
   case "$1" in
     openspec) npm install -g @fission-ai/openspec@latest </dev/null ;;
-    grilling) npx skills@latest add mattpocock/skills --skill grilling -a opencode -g -y </dev/null ;;
-    superpowers) add_superpowers ;;
+    grilling) npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y </dev/null ;;
+    superpowers) npx skills@latest add obra/superpowers -a universal -g -y </dev/null ;;
   esac
 }
 

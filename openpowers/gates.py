@@ -211,7 +211,7 @@ def spec_review_prompt(project, change):
         f"| {label} | {', '.join(ids)} |" for label, ids in trace.check(directory).links.items()
     )
     builder_check = superpowers.builder_check_prompt(
-        Path.home(), "software engineer", f"these files of the openspec change `{change}`:\n{listing}"
+        project, Path.home(), "software engineer", f"these files of the openspec change `{change}`:\n{listing}"
     )
     return f"""# Spec review: {change}
 
