@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from openpowers import gates, schema, skills
+from openpowers import brainstorming, gates, schema, skills, superpowers
 from openpowers.skills import find_skill
 
 # Executables that must be on PATH, with how to install each one.
@@ -119,7 +119,9 @@ def init(_args):
         old = skills.remove_old_copies(project)
         if old:
             print(f"ok: removed old copies {', '.join(old)} from {skills.OLD_TARGET}")
-    except schema.SchemaError as error:
+        path = brainstorming.generate(project, home)
+        print(f"ok: skill {brainstorming.NAME} {path}")
+    except (schema.SchemaError, brainstorming.BrainstormingError, superpowers.SuperpowersError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     return 0

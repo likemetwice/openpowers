@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.test_brainstorming import SKILL as BRAINSTORMING, install_brainstorming
+
 BIN = Path(__file__).resolve().parent.parent / "bin" / "openpowers"
 REQUIRED = ["openspec", "npx", "python3"]
 SUPERPOWERS = "superpowers@git+https://github.com/obra/superpowers.git"
@@ -89,6 +91,11 @@ class Sandbox:
         skill.write_text(f"---\nname: {name}\n---\n")
         return skill
 
+    def add_plugin_cache(self):
+        """The superpowers files opencode caches for its plugin; init generates openpowers-brainstorming from them."""
+        skills = self.home / ".cache/opencode/npm/git-superpowers-abc/1/node_modules/superpowers/skills"
+        return install_brainstorming(skills)
+
     def run_init(self):
         env = {**os.environ, "PATH": str(self.bin), "HOME": str(self.home)}
         return subprocess.run(
@@ -101,6 +108,7 @@ class InitTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.box = Sandbox(tmp.name)
+        self.brainstorming = self.box.add_plugin_cache()
 
 
 class InitChecksCommands(InitTest):
@@ -306,6 +314,23 @@ class InitGeneratesSchema(InitTest):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Traces: D<n>", (self.schema_dir / "schema.yaml").read_text())
         self.assertEqual(config.read_text(), "schema: spec-driven\n")
+
+    def test_generates_openpowers_brainstorming(self):
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        target = self.box.project / ".agents" / "skills" / "openpowers-brainstorming"
+        self.assertIn(f"ok: skill openpowers-brainstorming {target}", result.stdout)
+        text = (target / "SKILL.md").read_text()
+        self.assertIn("name: openpowers-brainstorming", text)
+        self.assertNotIn("writing-plans", text)
+
+    def test_fails_when_brainstorming_text_changed(self):
+        (self.brainstorming / "SKILL.md").write_text(BRAINSTORMING.replace("go on to the plan.", "plan it."))
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("error: brainstorming/SKILL.md: expected the text 'the short design doc as approved and go on "
+                      "to the plan.' once, found 0", result.stderr)
+        self.assertFalse((self.box.project / ".agents" / "skills" / "openpowers-brainstorming").exists())
 
     def test_fails_when_validate_rejects_schema(self):
         # Same fake, but `schema validate` reports an invalid schema.
