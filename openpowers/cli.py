@@ -53,7 +53,7 @@ def find_superpowers(project, home):
     return None
 
 
-GRILLING_SOURCE = "https://github.com/mattpocock/skills"
+GRILLING_INSTALL = "npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y"
 
 
 # `agents` writes the same skills to .agents/skills as `opencode` and `codex` (ADR-0024).
@@ -81,10 +81,10 @@ def check_dependencies(project, home):
     else:
         print(f"ok: superpowers {plugin_config}")
 
+    # Optional: only the grilling grill method needs it (ADR-0025).
     skill = find_skill("grilling", project, home)
     if skill is None:
-        missing += 1
-        print(f"error: grilling skill not found; install it from {GRILLING_SOURCE}, or run the installer", file=sys.stderr)
+        print(f"note: grilling skill not found; optional, for the grilling method: `{GRILLING_INSTALL}`")
     else:
         print(f"ok: grilling {skill}")
     if missing:

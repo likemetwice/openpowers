@@ -75,6 +75,19 @@ class SkillsCallRealGates(unittest.TestCase):
             self.assertLessEqual(named, set(gates.GATES), f"{skill.parent.name} names a gate that does not exist")
 
 
+class GrillSkill(unittest.TestCase):
+    """The grill skill offers exactly the methods the gate accepts, each with its skill (ADR-0025)."""
+
+    def test_names_every_method_and_its_skill(self):
+        from openpowers import gates, grill
+
+        skill = (TEMPLATES / "skills" / "openpowers-grill" / "SKILL.md").read_text()
+        self.assertIn("--pre --method <method>", skill)
+        for method in grill.METHODS:
+            self.assertIn(f"- `{method}`: ", skill)
+            self.assertIn(f"`{gates.METHOD_SKILLS[method][0]}` skill", skill)
+
+
 class ReviewPrompt(unittest.TestCase):
     """The prompt's example of spec-review.md must pass the script that checks real reports (rule 8)."""
 

@@ -29,7 +29,7 @@ Then it adds a script-checked gate to every step. Your agent can't make things u
 
 ## ✨ Features
 
-- 🔥 **Your decisions first.** The agent interviews you before any spec exists, and every decision gets an ID.
+- 🔥 **Your decisions first.** The agent interviews you before any spec exists, your way: `grilling`, superpowers brainstorming or OpenSpec explore. Every decision gets an ID.
 - 🔗 **Nothing lost.** Every requirement cites your decision, and a script catches the ones left out.
 - 👀 **Fresh-eyes review.** A fresh session that never saw the spec being written checks it against what you decided.
 - 🧪 **Proven, not promised.** openpowers checks the commits and runs your tests itself.
@@ -43,7 +43,7 @@ Then it adds a script-checked gate to every step. Your agent can't make things u
 curl -fsSL https://raw.githubusercontent.com/likemetwice/openpowers/main/install.sh | bash
 ```
 
-It offers to install OpenSpec, superpowers and the `grilling` skill too, then says `ok: openpowers is ready`.
+It offers to install OpenSpec, superpowers and the optional `grilling` skill too, then says `ok: openpowers is ready`.
 
 **2. Set up your project:**
 
@@ -57,7 +57,7 @@ openpowers init
 
 | | Skill | What it does |
 |---|---|---|
-| 🔥 | `openpowers-grill` | interviews you and writes down your decisions |
+| 🔥 | `openpowers-grill` | interviews you with the method you pick and writes down your decisions |
 | 📝 | `openpowers-propose` | drafts the specs, each requirement traced to a decision |
 | 👀 | `openpowers-spec-review` | checks the specs against your decisions, with fresh eyes |
 | 🛠️ | `openpowers-update-change` | applies your answers to the review |

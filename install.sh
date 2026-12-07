@@ -15,6 +15,7 @@ say() { printf '%s\n' "$*"; }
 fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 # The global dependencies still missing, one name per line, found the way `openpowers init` finds them.
+# Optional ones (only the grilling grill method needs grilling, ADR-0025) are listed by `missing all`.
 missing() {
   python3 -c '
 import sys, tempfile
@@ -24,17 +25,17 @@ from openpowers import cli
 home, none = Path.home(), Path(tempfile.mkdtemp())
 if cli.shutil.which("openspec") is None:
     print("openspec")
-if cli.find_skill("grilling", none, home) is None:
-    print("grilling")
 if cli.find_superpowers(none, home) is None:
     print("superpowers")
-' "$DIR" </dev/null
+if sys.argv[2] == "all" and cli.find_skill("grilling", none, home) is None:
+    print("grilling")
+' "$DIR" "${1:-required}" </dev/null
 }
 
 command_for() {
   case "$1" in
     openspec) say "npm install -g @fission-ai/openspec@latest" ;;
-    grilling) say "npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y" ;;
+    grilling) say "npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y (optional, for the grilling method)" ;;
     superpowers) say "npx skills@latest add obra/superpowers -a universal -g -y" ;;
   esac
 }
@@ -85,7 +86,7 @@ main() {
   esac
 
   # 3. Missing dependencies: list, ask once, install.
-  todo="$(missing)"
+  todo="$(missing all)"
   if [ -n "$todo" ]; then
     say "Missing dependencies:"
     for dep in $todo; do say "  $dep: $(command_for "$dep")"; done
@@ -103,8 +104,13 @@ main() {
     case "$answer" in
       y|Y|yes|YES)
         for dep in $todo; do
-          install_one "$dep" || fail "installing $dep failed"
-          say "ok: installed $dep"
+          if install_one "$dep"; then
+            say "ok: installed $dep"
+          elif [ "$dep" = grilling ]; then
+            say "note: installing grilling failed; it is optional, pick another grill method"
+          else
+            fail "installing $dep failed"
+          fi
         done ;;
       *) say "Nothing installed." ;;
     esac

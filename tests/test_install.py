@@ -99,8 +99,8 @@ class Install(unittest.TestCase):
         self.assertIn("ok: openpowers cloned to", result.stdout)
         self.assertEqual(self.calls(), [
             "npm install -g @fission-ai/openspec@latest",
-            GRILLING,
             SUPERPOWERS,
+            GRILLING,
         ])
         self.assertTrue((self.home / ".agents/skills/brainstorming/SKILL.md").is_file())
         self.assertFalse((self.home / ".config").exists())
@@ -127,11 +127,30 @@ class Install(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(self.calls(), [])
         for line in ("  openspec: npm install -g @fission-ai/openspec@latest",
-                     f"  grilling: {GRILLING}",
                      f"  superpowers: {SUPERPOWERS}",
+                     f"  grilling: {GRILLING} (optional, for the grilling method)",
                      "Nothing installed."):
             self.assertIn(line, result.stdout)
         self.assertIn("error: some dependencies are still missing", result.stderr)
+
+    def test_missing_grilling_alone_is_ready(self):
+        """grilling is optional (ADR-0025): without it the install still succeeds."""
+        self.run_install("--yes")
+        shutil.rmtree(self.home / ".agents/skills/grilling")
+        os.remove(self.home / "calls")
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"  grilling: {GRILLING} (optional, for the grilling method)", result.stdout)
+        self.assertEqual(self.calls(), [])
+        self.assertIn("ok: openpowers is ready", result.stdout)
+
+    def test_failed_grilling_install_is_only_a_note(self):
+        self.stub("npx", NPX.replace('cat > /dev/null\n', 'cat > /dev/null\ncase "$*" in *grilling*) exit 1 ;; esac\n'))
+        result = self.run_install("--yes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ok: installed superpowers", result.stdout)
+        self.assertIn("note: installing grilling failed; it is optional, pick another grill method", result.stdout)
+        self.assertIn("ok: openpowers is ready", result.stdout)
 
     def test_second_run_updates_and_installs_nothing(self):
         self.run_install("--yes")

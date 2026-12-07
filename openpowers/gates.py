@@ -91,7 +91,7 @@ def finish(step, when, problems, record=None):
 
 # Grill method -> the skill the agent interviews with, and how to get it when it is missing (ADR-0025).
 METHOD_SKILLS = {
-    "grilling": ("grilling", "install it: npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y"),
+    "grilling": ("grilling", "install it: npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y, or pick another method"),
     "brainstorming": (brainstorming.NAME, "run `openpowers init`"),
     "explore": ("openspec-explore", "run `openpowers init`"),
 }

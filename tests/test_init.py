@@ -200,9 +200,12 @@ class InitChecksGrilling(InitTest):
         self.assertIn(f"ok: grilling {skill}", result.stdout)
 
     def assert_missing(self):
+        """grilling is optional: only the grilling grill method needs it (ADR-0025)."""
         result = self.box.run_init()
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("error: grilling skill not found", result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("note: grilling skill not found; optional, for the grilling method: "
+                      "`npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y`", result.stdout)
+        self.assertNotIn("installer:", result.stderr)
 
     def test_project_skill(self):
         self.assert_found(self.box.add_skill(self.box.project / ".opencode" / "skills", "grilling"))
