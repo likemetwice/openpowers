@@ -1,6 +1,6 @@
 # apply is proven by the SDD ledger and the test command
 
-**Status**: accepted
+**Status**: accepted (amended by 0027)
 
 `openpowers apply` runs superpowers `subagent-driven-development` on `plan.md` in the current checkout, on a feature branch: `apply --pre` refuses `main` and `master`, and the skill tells SDD not to create another worktree, so the change artifacts, `.openpowers/` evidence and the code stay in one directory.
 

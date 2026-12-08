@@ -14,6 +14,8 @@ from tests.test_trace import GRILL, SPEC
 
 BIN = Path(__file__).resolve().parent.parent / "bin" / "openpowers"
 CHANGE = "add-csv-export"
+# Commits made by the gates (ADR-0027) need an identity where git has none configured.
+GIT_IDENTITY = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
 
 
 class GateTest(unittest.TestCase):
@@ -444,7 +446,7 @@ class RealChange(unittest.TestCase):
         path.write_text(text)
 
     def gate(self, step, when):
-        env = {**os.environ, "HOME": str(self.home)}
+        env = {**os.environ, "HOME": str(self.home), **GIT_IDENTITY}
         return subprocess.run(
             [sys.executable, BIN, step, "--change", CHANGE, when],
             cwd=self.project, env=env, capture_output=True, text=True,

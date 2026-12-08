@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from openpowers import brainstorming, gates, grill, schema, skills, superpowers
+from openpowers import brainstorming, gates, grill, history, schema, skills, status, superpowers
 from openpowers.skills import find_skill
 
 # Executables that must be on PATH, with how to install each one.
@@ -144,6 +144,33 @@ def gate(args):
     return run(Path.cwd(), args.change)
 
 
+def report(args):
+    """Print a read-only JSON report (ADR-0026)."""
+    try:
+        if args.command == "changes":
+            document = status.changes(Path.cwd())
+        elif args.command == "trace":
+            document = status.trace(Path.cwd(), args.change)
+        else:
+            document = status.status(Path.cwd(), args.change)
+    except status.StatusError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps(document, indent=2))
+    return 0
+
+
+def reset(args):
+    """Return a change to the state after a step (ADR-0028)."""
+    try:
+        lines = history.reset(Path.cwd(), args.change, args.to)
+    except history.HistoryError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    print("\n".join(lines))
+    return 0
+
+
 def change_name(value):
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", value):
         raise argparse.ArgumentTypeError("use kebab-case, like add-csv-export")
@@ -162,5 +189,19 @@ def main(argv=None):
         when.add_argument("--post", action="store_true", help="check the step's output and record evidence")
         if name == "grill":
             step.add_argument("--method", choices=grill.METHODS, help="skill the interview runs through (--pre only)")
+    for name, about in (("status", "report where a change is in the flow"),
+                        ("trace", "report how the IDs of a change link up")):
+        reports = commands.add_parser(name, help=about)
+        reports.add_argument("--change", required=True, type=change_name, help="openspec change name")
+        reports.add_argument("--json", required=True, action="store_true", help="print JSON (the only format for now)")
+    reports = commands.add_parser("changes", help="list the openpowers changes of the project")
+    reports.add_argument("--json", required=True, action="store_true", help="print JSON (the only format for now)")
+    back = commands.add_parser("reset", help="return a change to the state after a step")
+    back.add_argument("--change", required=True, type=change_name, help="openspec change name")
+    back.add_argument("--to", required=True, help="a step, a step commit, or `start`")
     args = parser.parse_args(argv)
-    return init(args) if args.command == "init" else gate(args)
+    if args.command == "init":
+        return init(args)
+    if args.command == "reset":
+        return reset(args)
+    return report(args) if args.command in ("status", "changes", "trace") else gate(args)

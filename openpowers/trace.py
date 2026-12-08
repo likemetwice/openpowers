@@ -24,6 +24,7 @@ class Requirement:
     file: str
     section: str
     name: str
+    line: int = 0  # of the `### Requirement:` heading, from 1
     lines: list = field(default_factory=list)
 
     @property
@@ -40,7 +41,7 @@ class Report:
 def requirements(path, text):
     """Yield the ADDED/MODIFIED/REMOVED requirement blocks of one delta spec, skipping fenced code."""
     section, current, fenced = None, None, False
-    for line in text.splitlines():
+    for number, line in enumerate(text.splitlines(), 1):
         if line.startswith("```"):
             fenced = not fenced
         if fenced or line.startswith("```"):
@@ -56,7 +57,7 @@ def requirements(path, text):
             if delta or line.startswith("## "):
                 section = delta.group(1) if delta else None
             elif section in TRACED_SECTIONS:
-                current = Requirement(path, section, block.group(1))
+                current = Requirement(path, section, block.group(1), number)
         elif current:
             current.lines.append(line)
     if current:

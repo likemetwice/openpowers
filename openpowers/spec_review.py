@@ -10,8 +10,8 @@ from openpowers.grill import sections
 VERDICTS = ("PASS", "CHANGES_REQUIRED")
 SECTIONS = ("Verdict", "Findings", "Questions")
 # What a finding may point at: a grill.md ID, or the design or the specs as a whole.
-FINDING = re.compile(r"- (F\d+): \[((?:[DXC]\d+)|design|spec)\] \S.*")
-QUESTION = re.compile(r"- (Q\d+): \S.*")
+FINDING = re.compile(r"- (F\d+): \[((?:[DXC]\d+)|design|spec)\] (\S.*)")
+QUESTION = re.compile(r"- (Q\d+): (\S.*)")
 
 
 def check(text, grill_ids):

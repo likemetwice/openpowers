@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from openpowers import brainstorming, evidence, grill, ledger, plan, schema, skills, spec_review, superpowers, trace
+from openpowers import brainstorming, evidence, grill, history, ledger, plan, schema, skills, spec_review, superpowers, trace
 
 
 def change_dir(project, change):
@@ -89,6 +89,28 @@ def finish(step, when, problems, record=None):
     return 1 if problems else 0
 
 
+def step_paths(project, change):
+    """What a step commits: the change and its evidence (ADR-0027)."""
+    return [change_dir(project, change), evidence.path(project, change, "x").parent]
+
+
+def record_step(project, change, step, problems, files, paths=None, **extra):
+    """Record the gate result and, when it passed, commit the step (ADR-0027). Return (problems, record)."""
+    record = evidence.write(project, change, step, problems, files, **extra)
+    if problems:
+        return problems, record
+    try:
+        problem, lines = history.commit(project, change, step, paths or step_paths(project, change))
+    except history.HistoryError as error:
+        problem, lines = str(error), []
+    for line in lines:
+        print(line)
+    if problem:
+        problems = [problem]
+        record = evidence.write(project, change, step, problems, files, **extra)
+    return problems, record
+
+
 # Grill method -> the skill the agent interviews with, and how to get it when it is missing (ADR-0025).
 METHOD_SKILLS = {
     "grilling": ("grilling", "install it: npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y, or pick another method"),
@@ -109,6 +131,13 @@ def grill_pre(project, change, method):
     """The project is initialized and the method's skill installed; create the change on the openpowers
     schema if it does not exist, and record the method grill.md must name."""
     problems = project_problems(project) or method_problems(project, method)
+    if not problems:
+        try:
+            problems, lines = history.enter_branch(project, change)
+        except history.HistoryError as error:
+            problems, lines = [str(error)], []
+        for line in lines:
+            print(line)
     if not problems and change_dir(project, change).is_dir():
         problems = change_problems(project, change)
     elif not problems:
@@ -158,7 +187,7 @@ def grill_post(project, change):
     if files[0].is_file():
         problems += method_record_problems(project, change, files[0].read_text())
         files.append(change_dir(project, change) / "brainstorm.md")
-    return finish("grill", "post", problems, evidence.write(project, change, "grill", problems, files))
+    return finish("grill", "post", *record_step(project, change, "grill", problems, files))
 
 
 def propose_pre(project, change):
@@ -214,7 +243,7 @@ def propose_post(project, change):
     if problems:
         return finish("propose", "post", problems)
     problems, files = spec_problems(project, change)
-    return finish("propose", "post", problems, evidence.write(project, change, "propose", problems, files))
+    return finish("propose", "post", *record_step(project, change, "propose", problems, files))
 
 
 def review_inputs(project, change):
@@ -321,7 +350,7 @@ def spec_review_post(project, change):
     files = [directory / name for name in ("grill.md", "proposal.md", "design.md")]
     files += sorted((directory / "specs").glob("**/spec.md")) + [report]
     grill_ids = grill.ids((directory / "grill.md").read_text()) if not problems else None
-    record = evidence.write(
+    problems, record = record_step(
         project, change, "spec-review", problems, files, verdict=verdict, grill_ids=grill_ids
     )
     code = finish("spec-review", "post", problems, record)
@@ -372,8 +401,7 @@ def update_change_post(project, change):
     problems, files = spec_problems(project, change)
     if not any(p.startswith("grill.md:") for p in problems):
         problems += answer_problems(project, change)
-    record = evidence.write(project, change, "update-change", problems, files)
-    code = finish("update-change", "post", problems, record)
+    code = finish("update-change", "post", *record_step(project, change, "update-change", problems, files))
     if code == 0:
         print(f"next: openpowers spec-review --change {change} --pre")
     return code
@@ -407,7 +435,7 @@ def plan_post(project, change):
         relative = str(directory.relative_to(project))
         problems += [f"plan.md: {p}" for p in plan.check(plan_file.read_text(), relative, names)]
     files = [plan_file, *sorted((directory / "specs").glob("**/spec.md"))]
-    code = finish("plan", "post", problems, evidence.write(project, change, "plan", problems, files))
+    code = finish("plan", "post", *record_step(project, change, "plan", problems, files))
     if code == 0:
         print(f"next: openpowers apply --change {change} --pre")
     return code
@@ -498,8 +526,7 @@ def apply_post(project, change):
         if tests["exit"] != 0:
             problems.append(f"test command `{tests['command']}` failed ({tests['exit']}):\n{output}")
     files = [directory / "plan.md", ledger_file]
-    record = evidence.write(project, change, "apply", problems, files, tests=tests)
-    code = finish("apply", "post", problems, record)
+    code = finish("apply", "post", *record_step(project, change, "apply", problems, files, tests=tests))
     if code == 0:
         print(f"next: openpowers archive --change {change} --pre")
     return code
@@ -565,7 +592,10 @@ def archive_post(project, change):
         problems += [f"{name} still has `Traces:` lines" for name in trace.strip_main_specs(project)]
     files = sorted((project / "openspec" / "specs").glob("**/spec.md"))
     archived_as = str(archived.relative_to(project)) if archived else None
-    record = evidence.write(project, change, "archive", problems, files, archived=archived_as, stripped=stripped)
+    paths = step_paths(project, change) + [project / "openspec" / "specs"] + ([archived] if archived else [])
+    problems, record = record_step(
+        project, change, "archive", problems, files, paths, archived=archived_as, stripped=stripped
+    )
     code = finish("archive", "post", problems, record)
     if code == 0:
         for name, count in stripped.items():

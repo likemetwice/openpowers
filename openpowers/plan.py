@@ -16,19 +16,24 @@ TASK = re.compile(r"#{2,4}\s+Task\s+([A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*)")
 
 def tasks(text):
     """Task ID -> the lines under its heading, ignoring headings inside code fences."""
-    result, current, fenced = {}, None, False
-    for line in text.splitlines():
+    return {task: lines for task, _, lines in task_blocks(text)}
+
+
+def task_blocks(text):
+    """(task ID, line of its heading from 1, the lines under it) for every task, in file order."""
+    blocks, current, fenced = [], None, False
+    for number, line in enumerate(text.splitlines(), 1):
         if line.startswith("```"):
             fenced = not fenced
         heading = None if fenced else TASK.match(line)
         if heading and re.search(r"\d", heading.group(1)):
-            current = heading.group(1)
-            result[current] = []
+            current = (heading.group(1), number, [])
+            blocks.append(current)
         elif not fenced and re.match(r"#{1,3}\s", line):
             current = None
         elif current is not None:
-            result[current].append(line)
-    return result
+            current[2].append(line)
+    return blocks
 
 
 def check(text, change_path, requirement_names):
