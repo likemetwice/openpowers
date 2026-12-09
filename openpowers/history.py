@@ -12,7 +12,8 @@ CHANGE_TRAILER = "Openpowers-Change"
 STEP_TRAILER = "Openpowers-Step"
 # The date openspec puts before an archived change's name, as a glob that git and fnmatch both read.
 ARCHIVED_DATE = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]"
-NO_REPO = "note: not a git repository; no branch and no step commits"
+NO_REPO = ("not a git repository; openpowers commits every step (ADR-0027): run `git init`, "
+           "or turn step commits off with {\"commit_steps\": false} in .openpowers/config.json")
 
 
 class HistoryError(Exception):
@@ -60,7 +61,7 @@ def enter_branch(project, change):
     if not enabled(project):
         return [], []
     if not in_repository(project):
-        return [], [NO_REPO]
+        return [NO_REPO], []
     current = git(project, "branch", "--show-current").stdout.strip()
     if not current:
         return ["HEAD is detached; check out a branch first"], []
@@ -83,7 +84,7 @@ def commit(project, change, step, paths):
     if not enabled(project):
         return None, []
     if not in_repository(project):
-        return None, [NO_REPO]
+        return NO_REPO, []
     # A path that is gone is kept only when git tracks it: its deletion belongs to the step (archive).
     names = [str(p.relative_to(project)) for p in paths]
     names = [n for n, p in zip(names, paths) if p.exists() or git(project, "ls-files", "--", n).stdout.strip()]

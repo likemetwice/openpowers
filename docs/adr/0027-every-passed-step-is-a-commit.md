@@ -26,7 +26,9 @@ Openpowers-Step: spec-review
 
 A step that runs more than once, like spec-review in the review loop (0005), leaves one commit per run. `status` (0026) reports each step's latest commit as `commit` (its full hash, or `null`).
 
-**Failure.** A failed gate commits nothing. If the gate passed but `git commit` fails, for example because the user's pre-commit hook rejects it, `--post` prints git's output, records the step as failed with the problem `commit failed: <git output>`, and exits with 1. The next step's `--pre` then refuses to start, and running `--post` again retries the commit. In a project that is not a git repository the CLI skips the branch and the commits with a `note:` line, and the step passes as before.
+**Failure.** A failed gate commits nothing. If the gate passed but `git commit` fails, for example because the user's pre-commit hook rejects it, `--post` prints git's output, records the step as failed with the problem `commit failed: <git output>`, and exits with 1. The next step's `--pre` then refuses to start, and running `--post` again retries the commit.
+
+**No repository.** Step commits need git. In a project that is not a git repository, `grill --pre` and every `--post` fail and say to run `git init` or to turn step commits off. Skipping them with a note let grill, propose, spec-review and plan pass, and apply, which needs git anyway (0018), was the first step to fail, with no step commits to go back to.
 
 **Turning it off.** `.openpowers/config.json` with `{"commit_steps": false}` turns off both the branch and the commits. Without that file, or that key, they are on. Going back to a step needs the commits, so it is not available when they are off.
 

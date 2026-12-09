@@ -88,7 +88,7 @@ class EnterBranch(HistoryTest):
 
     def test_not_a_repository(self):
         shutil.rmtree(self.project / ".git")
-        self.assertEqual(history.enter_branch(self.project, CHANGE), ([], [history.NO_REPO]))
+        self.assertEqual(history.enter_branch(self.project, CHANGE), ([history.NO_REPO], []))
 
 
 class Commit(HistoryTest):
@@ -135,6 +135,11 @@ class Commit(HistoryTest):
         self.write("a.txt")
         problem, lines = self.commit("grill", "a.txt")
         self.assertEqual((problem, lines), ("commit failed: rejected by hook", []))
+
+    def test_not_a_repository(self):
+        shutil.rmtree(self.project / ".git")
+        self.write("a.txt")
+        self.assertEqual(self.commit("grill", "a.txt"), (history.NO_REPO, []))
 
     def test_turned_off(self):
         self.write(".openpowers/config.json", '{"commit_steps": false}')
@@ -294,9 +299,26 @@ class Gates(GateTest):
     def setUp(self):
         super().setUp()
         self.add_skill("grilling")
+        (self.project / ".openpowers" / "config.json").unlink()
+
+    def init_repository(self):
         git(self.project, "init", "-q", "-b", "main")
         git(self.project, "add", "openspec")
         git(self.project, "commit", "-q", "-m", "init")
+
+    def test_grill_refuses_a_project_without_git(self):
+        result = self.gate("grill", "--pre", "--method", "grilling")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"error: {history.NO_REPO}", result.stderr)
+        self.assertFalse(self.change.exists())
+
+    def test_post_refuses_a_project_without_git(self):
+        self.make_change()
+        (self.change / "grill.md").write_text(VALID)
+        result = self.gate("grill", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"error: {history.NO_REPO}", result.stderr)
+        self.assertFalse(self.evidence("grill")["pass"])
 
     def gate(self, step, *args, change=CHANGE):
         path = f"{self.bin}{os.pathsep}{Path(shutil.which('git')).parent}"
@@ -306,6 +328,7 @@ class Gates(GateTest):
         )
 
     def test_grill_creates_the_branch_and_commits(self):
+        self.init_repository()
         result = self.gate("grill", "--pre", "--method", "grilling")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"ok: created branch openpowers/{CHANGE}", result.stdout)
@@ -320,12 +343,14 @@ class Gates(GateTest):
         self.assertEqual(status["steps"][0]["commit"], git(self.project, "rev-parse", "HEAD"))
 
     def test_failed_gate_commits_nothing(self):
+        self.init_repository()
         self.gate("grill", "--pre", "--method", "grilling")
         (self.change / "grill.md").write_text("broken\n")
         self.assertEqual(self.gate("grill", "--post").returncode, 1)
         self.assertEqual(git(self.project, "rev-list", "--count", "HEAD"), "1")
 
     def test_rejected_commit_fails_the_step(self):
+        self.init_repository()
         self.gate("grill", "--pre", "--method", "grilling")
         hook = self.project / ".git" / "hooks" / "pre-commit"
         hook.write_text("#!/bin/sh\necho no\nexit 1\n")

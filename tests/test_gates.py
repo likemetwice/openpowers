@@ -18,6 +18,14 @@ CHANGE = "add-csv-export"
 GIT_IDENTITY = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
 
 
+
+def turn_off_step_commits(project):
+    """Gate tests run outside a git repository; tests/test_history.py covers step commits (ADR-0027)."""
+    config = project / ".openpowers" / "config.json"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text('{"commit_steps": false}\n')
+
+
 class GateTest(unittest.TestCase):
     """A project that went through `openpowers init`, with one openpowers change."""
 
@@ -42,6 +50,7 @@ class GateTest(unittest.TestCase):
         fake.chmod(0o755)
         self.home = root / "home"
         self.home.mkdir()
+        turn_off_step_commits(self.project)
 
     def make_change(self, schema="openpowers", method="grilling"):
         """A change that went through `grill --pre --method <method>`."""
@@ -428,6 +437,7 @@ class RealChange(unittest.TestCase):
         self.home = Path(tmp.name).resolve() / "home"
         self.project.mkdir()
         self.home.mkdir()
+        turn_off_step_commits(self.project)
         schema.generate(self.project)
         (self.project / "openspec" / "config.yaml").write_text("schema: spec-driven\n")
         subprocess.run(
