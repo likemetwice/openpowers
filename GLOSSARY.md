@@ -50,6 +50,10 @@ _Avoid_: custom schema, forked schema
 The superpowers `writing-plans` output at `openspec/changes/<name>/plan.md`; the only implementation plan.
 _Avoid_: tasks.md, task list
 
+**Implementer report**:
+`task-<N>-report.md`, written by the SDD implementer of plan task N and copied to `openspec/changes/<name>/apply-reports/`; proves test-first with a `RED:` and a `GREEN:` line, or says why there was no test with a `No test:` line.
+_Avoid_: task summary, TDD log
+
 **Completeness check**:
 The **Step** gate that confirms the previous step produced all artifacts required by the next one; extra files do not fail it.
 _Avoid_: exact-match check, strict validation

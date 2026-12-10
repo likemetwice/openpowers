@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from openpowers import brainstorming, evidence, grill, history, ledger, plan, schema, skills, spec_review, superpowers, trace
+from openpowers import tdd
 
 
 def change_dir(project, change):
@@ -485,7 +486,8 @@ def apply_pre(project, change):
     if code == 0:
         directory = change_dir(project, change)
         print(f"next: run superpowers subagent-driven-development on {directory / 'plan.md'} in this checkout; "
-              f"before it deletes its workspace, copy progress.md to {directory / 'apply-ledger.md'}")
+              f"copy progress.md to {directory / 'apply-ledger.md'} and task reports to "
+              f"{directory / tdd.DIRECTORY} before running apply --post")
     return code
 
 
@@ -507,7 +509,7 @@ def run_tests(project, command):
 
 
 def apply_post(project, change):
-    """Every plan task is complete in the SDD ledger with commits on this branch, and the tests pass."""
+    """Every task has ledger and test-first evidence, and the plan's tests pass."""
     problems = change_problems(project, change)
     if problems:
         return finish("apply", "post", problems)
@@ -515,17 +517,21 @@ def apply_post(project, change):
     ledger_file = directory / "apply-ledger.md"
     problems = fresh_plan_problems(project, change)
     tests = {"command": None, "exit": None}
+    files = [directory / "plan.md", ledger_file]
     if not problems:
         plan_text = (directory / "plan.md").read_text()
+        task_ids = plan.tasks(plan_text)
+        reports = directory / tdd.DIRECTORY
         if not ledger_file.is_file():
             problems.append(f"{ledger_file.relative_to(project)} not found; copy the SDD progress.md there")
         else:
-            problems += [f"apply-ledger.md: {p}" for p in ledger.check(ledger_file.read_text(), plan.tasks(plan_text), project)]
+            problems += [f"apply-ledger.md: {p}" for p in ledger.check(ledger_file.read_text(), task_ids, project)]
+        problems += tdd.check(reports, task_ids)
+        files.extend(reports / tdd.report_name(task) for task in task_ids)
         tests["command"] = plan.test_command(plan_text)
         tests["exit"], output = run_tests(project, tests["command"])
         if tests["exit"] != 0:
             problems.append(f"test command `{tests['command']}` failed ({tests['exit']}):\n{output}")
-    files = [directory / "plan.md", ledger_file]
     code = finish("apply", "post", *record_step(project, change, "apply", problems, files, tests=tests))
     if code == 0:
         print(f"next: openpowers archive --change {change} --pre")
@@ -533,7 +539,7 @@ def apply_post(project, change):
 
 
 def fresh_apply_problems(project, change):
-    """apply passed, and plan.md and apply-ledger.md are unchanged since (tests are not rerun)."""
+    """Apply passed and its evidence files are unchanged (tests are not rerun)."""
     problems = evidence_problems(project, change, "apply")
     if problems:
         return problems
@@ -588,6 +594,16 @@ def archive_post(project, change):
     if not problems:
         problems = [f"{archived.relative_to(project) / name} not found" for name in ARCHIVED_FILES
                     if not (archived / name).is_file()]
+        record = json.loads(evidence.path(project, change, "apply").read_text())
+        report_directory = (change_dir(project, change) / tdd.DIRECTORY).relative_to(project)
+        archived_reports = {
+            str(archived.relative_to(project) / tdd.DIRECTORY / Path(name).name): digest
+            for name, digest in record["files"].items()
+            if Path(name).parent == report_directory
+        }
+        problems += [f"{name} missing or changed since apply"
+                     for name in evidence.changed_files(project, {"files": archived_reports})]
+    if not problems:
         stripped = trace.strip_main_specs(project)
         problems += [f"{name} still has `Traces:` lines" for name in trace.strip_main_specs(project)]
     files = sorted((project / "openspec" / "specs").glob("**/spec.md"))

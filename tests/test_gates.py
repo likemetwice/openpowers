@@ -455,6 +455,10 @@ class RealChange(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
 
+    def write_apply_reports(self):
+        self.write("apply-reports/task-1-report.md", "RED: npm test — failed\nGREEN: npm test — passed\n")
+        self.write("apply-reports/task-2-report.md", "No test: documentation only\n")
+
     def gate(self, step, when):
         env = {**os.environ, "HOME": str(self.home), **GIT_IDENTITY}
         return subprocess.run(
@@ -709,6 +713,7 @@ class ApplyPostWithRealOpenspec(RealChange):
         for task in ("1", "2"):
             self.git("commit", "-q", "--allow-empty", "-m", f"task {task}")
             self.commits.append(self.git("rev-parse", "--short", "HEAD"))
+        self.write_apply_reports()
 
     def use_test_command(self, command):
         from tests.test_plan import PLAN
@@ -736,6 +741,23 @@ class ApplyPostWithRealOpenspec(RealChange):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"next: openpowers archive --change {CHANGE} --pre", result.stdout)
         self.assertEqual(self.evidence("apply")["tests"], {"command": "true", "exit": 0})
+        for task in ("1", "2"):
+            self.assertIn(f"openspec/changes/{CHANGE}/apply-reports/task-{task}-report.md",
+                          self.evidence("apply")["files"])
+
+    def test_refuses_missing_and_incomplete_reports_even_when_tests_pass(self):
+        first, second = self.commits
+        self.ledger(self.complete("1", first, first), self.complete("2", first, second))
+        (self.change / "apply-reports/task-1-report.md").unlink()
+        self.write("apply-reports/task-2-report.md", "GREEN: npm test — passed\n")
+        result = self.gate("apply", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("apply-reports/task-1-report.md not found", result.stderr)
+        self.assertIn("apply-reports/task-2-report.md has no `RED:` line", result.stderr)
+        self.assertEqual(self.evidence("apply")["tests"]["exit"], 0)
+        self.write_apply_reports()
+        result = self.gate("apply", "--post")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_task_missing_from_ledger_fails(self):
         first, _ = self.commits
@@ -786,6 +808,7 @@ class ArchiveWithRealOpenspec(RealChange):
             ["git", "rev-parse", "--short", "HEAD"], cwd=self.project, capture_output=True, text=True, check=True
         ).stdout.strip()
         self.write("apply-ledger.md", "".join(f"Task {t}: complete (commits {head}..{head}, review clean)\n" for t in "12"))
+        self.write_apply_reports()
         self.assertEqual(self.gate("apply", "--post").returncode, 0)
 
     def archive(self):
@@ -808,6 +831,19 @@ class ArchiveWithRealOpenspec(RealChange):
         result = self.gate("archive", "--pre")
         self.assertEqual(result.returncode, 1)
         self.assertIn("no evidence for step apply", result.stderr)
+
+    def test_pre_refuses_report_edited_after_apply(self):
+        self.write("apply-reports/task-2-report.md", "No test: a different reason\n")
+        result = self.gate("archive", "--pre")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("apply-reports/task-2-report.md changed after apply", result.stderr)
+
+    def test_post_refuses_missing_archived_report(self):
+        archived = self.archive()
+        (archived / "apply-reports/task-1-report.md").unlink()
+        result = self.gate("archive", "--post")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("apply-reports/task-1-report.md missing or changed since apply", result.stderr)
 
     def test_post_strips_traces_from_main_specs(self):
         archived = self.archive()

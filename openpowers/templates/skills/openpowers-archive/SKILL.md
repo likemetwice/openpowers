@@ -7,7 +7,8 @@ You run the archive step of openpowers for one change.
 
 1. Run `openpowers archive --change <change> --pre`. If it fails, show the user its errors and stop.
 2. Use the openspec `openspec-archive-change` skill for this change. It moves the change, with
-   grill.md, spec-review.md, plan.md and apply-ledger.md, to `openspec/changes/archive/` and merges
+   grill.md, spec-review.md, plan.md, apply-ledger.md and any apply-reports/, to
+   `openspec/changes/archive/` and merges
    its delta specs into `openspec/specs/`. Leave the `Traces:` lines in place: the next command
    removes them from the main specs.
 3. Run `openpowers archive --change <change> --post`. If it reports errors, show them to the user
