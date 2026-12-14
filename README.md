@@ -51,6 +51,8 @@ It offers to install OpenSpec, superpowers and the optional `grilling` skill too
 openpowers init
 ```
 
+If the directory is not already in a Git repository, init creates one on `main` with an empty initial commit. Configure Git's `user.name` and `user.email` first; existing files are not included in that commit. An existing repository is left unchanged.
+
 **3. Ask your agent** in opencode or Codex: `use openpowers-grill for add-csv-export`
 
 ## 🔄 Workflow

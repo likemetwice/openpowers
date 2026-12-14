@@ -28,7 +28,7 @@ A step that runs more than once, like spec-review in the review loop (0005), lea
 
 **Failure.** A failed gate commits nothing. If the gate passed but `git commit` fails, for example because the user's pre-commit hook rejects it, `--post` prints git's output, records the step as failed with the problem `commit failed: <git output>`, and exits with 1. The next step's `--pre` then refuses to start, and running `--post` again retries the commit.
 
-**No repository.** Step commits need git. In a project that is not a git repository, `grill --pre` and every `--post` fail and say to run `git init` or to turn step commits off. Skipping them with a note let grill, propose, spec-review and plan pass, and apply, which needs git anyway (0018), was the first step to fail, with no step commits to go back to.
+**No repository.** Step commits need git. `openpowers init` creates a repository on `main` with an empty initial commit when the project is not already in a repository. Git author and committer identity must be configured; failures are reported. Existing repositories are left unchanged. If init was not run and no repository exists, `grill --pre` and every `--post` fail.
 
 **Turning it off.** `.openpowers/config.json` with `{"commit_steps": false}` turns off both the branch and the commits. Without that file, or that key, they are on. Going back to a step needs the commits, so it is not available when they are off.
 

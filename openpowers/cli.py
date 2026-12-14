@@ -94,23 +94,43 @@ def check_dependencies(project, home):
 
 def init_openspec(project):
     """Run `openspec init` unless the project already has OpenSpec. Return success."""
-    if (project / "openspec" / "config.yaml").is_file():
+    pending = project / ".openpowers" / "openspec-init-pending"
+    if (project / "openspec" / "config.yaml").is_file() and not pending.exists():
         print("ok: openspec already initialized")
         return True
+    pending.parent.mkdir(parents=True, exist_ok=True)
+    pending.touch()
     result = subprocess.run(
         OPENSPEC_INIT, cwd=project, stdin=subprocess.DEVNULL, capture_output=True, text=True
     )
     if result.returncode != 0:
-        output = (result.stderr or result.stdout).strip()
+        output = "\n".join(part.strip() for part in (result.stdout, result.stderr) if part.strip())
         print(f"error: `{' '.join(OPENSPEC_INIT)}` failed: {output}", file=sys.stderr)
         return False
+    pending.unlink()
     print("ok: openspec initialized")
+    return True
+
+
+def init_git(project):
+    """Create a repository and its initial commit when no repository exists."""
+    if history.in_repository(project):
+        print("ok: git repository already exists")
+        return True
+    for args in (("var", "GIT_AUTHOR_IDENT"), ("var", "GIT_COMMITTER_IDENT"),
+                 ("init", "-b", "main"), ("commit", "--allow-empty", "-m", "Initial commit")):
+        result = history.git(project, *args)
+        if result is None or result.returncode:
+            detail = "git not found on PATH" if result is None else history.output(result)
+            print(f"error: git {' '.join(args)} failed: {detail}", file=sys.stderr)
+            return False
+    print("ok: git repository initialized with an empty commit")
     return True
 
 
 def init(_args):
     project, home = Path.cwd(), Path.home()
-    if check_dependencies(project, home) or not init_openspec(project):
+    if check_dependencies(project, home) or not init_git(project) or not init_openspec(project):
         return 1
     try:
         path = schema.generate(project)

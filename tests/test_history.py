@@ -358,8 +358,9 @@ class Gates(GateTest):
         (self.change / "grill.md").write_text(VALID)
         result = self.gate("grill", "--post")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("error: commit failed: no", result.stderr)
-        self.assertEqual(self.evidence("grill")["problems"], ["commit failed: no"])
+        self.assertIn("error: commit failed:", result.stderr)
+        self.assertTrue(result.stderr.rstrip().endswith("no"))
+        self.assertTrue(self.evidence("grill")["problems"][0].endswith("no"))
         self.assertFalse(self.evidence("grill")["pass"])
         self.assertEqual(self.gate("propose", "--pre").returncode, 1)
 

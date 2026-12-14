@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -59,6 +60,7 @@ class Sandbox:
         for d in (self.bin, self.project, self.home):
             d.mkdir()
         self.openspec_log = self.home / "openspec.log"
+        (self.bin / "git").symlink_to(shutil.which("git"))
 
     def add_commands(self, names):
         for name in names:
@@ -97,7 +99,9 @@ class Sandbox:
         return install_brainstorming(skills)
 
     def run_init(self):
-        env = {**os.environ, "PATH": str(self.bin), "HOME": str(self.home)}
+        env = {**os.environ, "PATH": str(self.bin), "HOME": str(self.home),
+               "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.com",
+               "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.com"}
         return subprocess.run(
             [sys.executable, BIN, "init"], cwd=self.project, env=env, capture_output=True, text=True
         )
@@ -116,6 +120,38 @@ class InitChecksCommands(InitTest):
         super().setUp()
         self.box.write_config(self.box.project / ".opencode" / "opencode.json", {"plugins": [SUPERPOWERS]})
         self.box.add_skill(self.box.home / ".agents" / "skills", "grilling")
+
+    def test_creates_empty_initial_commit_and_preserves_files(self):
+        self.box.add_commands(REQUIRED)
+        (self.box.project / "user-file").write_text("untouched")
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        files = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", "HEAD"], cwd=self.box.project, text=True)
+        self.assertEqual(files, "")
+        self.assertEqual((self.box.project / "user-file").read_text(), "untouched")
+        self.assertEqual(self.box.run_init().returncode, 0)
+        count = subprocess.check_output(["git", "rev-list", "--count", "HEAD"], cwd=self.box.project, text=True)
+        self.assertEqual(count.strip(), "1")
+
+    def test_existing_repository_is_unchanged(self):
+        self.box.add_commands(REQUIRED)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=self.box.project, check=True)
+        self.assertEqual(self.box.run_init().returncode, 0)
+        result = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=self.box.project, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_missing_git_identity_fails_before_creating_repository(self):
+        self.box.add_commands(REQUIRED)
+        env = {**os.environ, "PATH": str(self.box.bin), "HOME": str(self.box.home),
+               "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+               "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.useConfigOnly", "GIT_CONFIG_VALUE_0": "true"}
+        for key in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
+            env.pop(key, None)
+        result = subprocess.run([sys.executable, BIN, "init"], cwd=self.box.project, env=env,
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("GIT_AUTHOR_IDENT failed", result.stderr)
+        self.assertFalse((self.box.project / ".git").exists())
 
     def test_passes_when_all_commands_on_path(self):
         self.box.add_commands(REQUIRED)
@@ -267,6 +303,18 @@ class InitSetsUpOpenspec(InitTest):
         self.assertEqual(result.returncode, 1)
         self.assertIn("openspec init --tools agents", result.stderr)
         self.assertIn("failed: boom", result.stderr)
+
+    def test_retries_incomplete_openspec_init_and_reports_stdout(self):
+        self.box.add_command("openspec", '/bin/mkdir -p openspec\n/usr/bin/touch openspec/config.yaml\necho "clone failed"\necho "setup failed" >&2\nexit 1')
+        result = self.box.run_init()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("clone failed", result.stderr)
+        self.assertIn("setup failed", result.stderr)
+        self.box.add_fake_openspec()
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.init_calls(), [self.OPENSPEC_INIT_ARGS])
+        self.assertFalse((self.box.project / ".openpowers" / "openspec-init-pending").exists())
 
 
 class InitGeneratesSchema(InitTest):
