@@ -1,6 +1,6 @@
 # Grill runs through one of three skills and always ends in grill.md
 
-**Status**: accepted (amends 0011, 0012, 0021 and 0024)
+**Status**: superseded by 0030 (amended 0011, 0012, 0021 and 0024)
 
 Users already have a habit for thinking an idea through: some use `grilling`, some superpowers `brainstorming`, some openspec `explore`. The grill step lets them keep it. Whatever skill runs the interview, the step ends in the same `grill.md`, so every later step stays unchanged. `grill.md` is the only place where the user states what they want; the skill only helps them test it.
 

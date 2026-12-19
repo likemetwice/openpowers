@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.test_brainstorming import SKILL as BRAINSTORMING, install_brainstorming
+from openpowers import skills
 
 BIN = Path(__file__).resolve().parent.parent / "bin" / "openpowers"
 REQUIRED = ["openspec", "npx", "python3"]
@@ -94,9 +94,11 @@ class Sandbox:
         return skill
 
     def add_plugin_cache(self):
-        """The superpowers files opencode caches for its plugin; init generates openpowers-brainstorming from them."""
-        skills = self.home / ".cache/opencode/npm/git-superpowers-abc/1/node_modules/superpowers/skills"
-        return install_brainstorming(skills)
+        """A cached Superpowers brainstorming skill, needed for dependency discovery."""
+        skill = self.home / ".cache/opencode/npm/git-superpowers-abc/1/node_modules/superpowers/skills/brainstorming"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text("---\nname: brainstorming\n---\n")
+        return skill
 
     def run_init(self):
         env = {**os.environ, "PATH": str(self.bin), "HOME": str(self.home),
@@ -236,12 +238,12 @@ class InitChecksGrilling(InitTest):
         self.assertIn(f"ok: grilling {skill}", result.stdout)
 
     def assert_missing(self):
-        """grilling is optional: only the grilling grill method needs it (ADR-0025)."""
         result = self.box.run_init()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("note: grilling skill not found; optional, for the grilling method: "
-                      "`npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y`", result.stdout)
-        self.assertNotIn("installer:", result.stderr)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("error: grilling skill not found; run "
+                      "`npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y`", result.stderr)
+        self.assertIn("installer:", result.stderr)
+        self.assertFalse((self.box.project / ".git").exists())
 
     def test_project_skill(self):
         self.assert_found(self.box.add_skill(self.box.project / ".opencode" / "skills", "grilling"))
@@ -366,22 +368,26 @@ class InitGeneratesSchema(InitTest):
         self.assertIn("Traces: D<n>", (self.schema_dir / "schema.yaml").read_text())
         self.assertEqual(config.read_text(), "schema: spec-driven\n")
 
-    def test_generates_openpowers_brainstorming(self):
+    def test_does_not_generate_openpowers_brainstorming(self):
         result = self.box.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
         target = self.box.project / ".agents" / "skills" / "openpowers-brainstorming"
-        self.assertIn(f"ok: skill openpowers-brainstorming {target}", result.stdout)
-        text = (target / "SKILL.md").read_text()
-        self.assertIn("name: openpowers-brainstorming", text)
-        self.assertNotIn("writing-plans", text)
+        self.assertFalse(target.exists())
 
-    def test_fails_when_brainstorming_text_changed(self):
-        (self.brainstorming / "SKILL.md").write_text(BRAINSTORMING.replace("go on to the plan.", "plan it."))
+    def test_init_ignores_changed_brainstorming_text(self):
+        (self.brainstorming / "SKILL.md").write_text("---\nname: brainstorming\n---\nRun git add and git commit.\n")
         result = self.box.run_init()
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("error: brainstorming/SKILL.md: expected the text 'the short design doc as approved and go on "
-                      "to the plan.' once, found 0", result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse((self.box.project / ".agents" / "skills" / "openpowers-brainstorming").exists())
+
+    def test_init_removes_generated_brainstorming_copy(self):
+        target = self.box.project / ".agents/skills/openpowers-brainstorming/SKILL.md"
+        target.parent.mkdir(parents=True)
+        target.write_text(f"<!-- {skills.GENERATED_BRAINSTORMING_MARKER} -->\n")
+        result = self.box.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(target.parent.exists())
+        self.assertIn("ok: removed retired skill openpowers-brainstorming", result.stdout)
 
     def test_fails_when_validate_rejects_schema(self):
         # Same fake, but `schema validate` reports an invalid schema.

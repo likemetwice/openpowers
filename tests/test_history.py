@@ -307,7 +307,7 @@ class Gates(GateTest):
         git(self.project, "commit", "-q", "-m", "init")
 
     def test_grill_refuses_a_project_without_git(self):
-        result = self.gate("grill", "--pre", "--method", "grilling")
+        result = self.gate("grill", "--pre")
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"error: {history.NO_REPO}", result.stderr)
         self.assertFalse(self.change.exists())
@@ -329,7 +329,7 @@ class Gates(GateTest):
 
     def test_grill_creates_the_branch_and_commits(self):
         self.init_repository()
-        result = self.gate("grill", "--pre", "--method", "grilling")
+        result = self.gate("grill", "--pre")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"ok: created branch openpowers/{CHANGE}", result.stdout)
         (self.change / "grill.md").write_text(VALID)
@@ -344,14 +344,14 @@ class Gates(GateTest):
 
     def test_failed_gate_commits_nothing(self):
         self.init_repository()
-        self.gate("grill", "--pre", "--method", "grilling")
+        self.gate("grill", "--pre")
         (self.change / "grill.md").write_text("broken\n")
         self.assertEqual(self.gate("grill", "--post").returncode, 1)
         self.assertEqual(git(self.project, "rev-list", "--count", "HEAD"), "1")
 
     def test_rejected_commit_fails_the_step(self):
         self.init_repository()
-        self.gate("grill", "--pre", "--method", "grilling")
+        self.gate("grill", "--pre")
         hook = self.project / ".git" / "hooks" / "pre-commit"
         hook.write_text("#!/bin/sh\necho no\nexit 1\n")
         hook.chmod(0o755)

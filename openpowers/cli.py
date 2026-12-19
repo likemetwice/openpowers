@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from openpowers import brainstorming, gates, grill, history, schema, skills, status, superpowers
+from openpowers import gates, history, schema, skills, status, superpowers
 from openpowers.skills import find_skill
 
 # Executables that must be on PATH, with how to install each one.
@@ -81,10 +81,10 @@ def check_dependencies(project, home):
     else:
         print(f"ok: superpowers {plugin_config}")
 
-    # Optional: only the grilling grill method needs it (ADR-0025).
     skill = find_skill("grilling", project, home)
     if skill is None:
-        print(f"note: grilling skill not found; optional, for the grilling method: `{GRILLING_INSTALL}`")
+        missing += 1
+        print(f"error: grilling skill not found; run `{GRILLING_INSTALL}`, or the installer", file=sys.stderr)
     else:
         print(f"ok: grilling {skill}")
     if missing:
@@ -139,9 +139,9 @@ def init(_args):
         old = skills.remove_old_copies(project)
         if old:
             print(f"ok: removed old copies {', '.join(old)} from {skills.OLD_TARGET}")
-        path = brainstorming.generate(project, home)
-        print(f"ok: skill {brainstorming.NAME} {path}")
-    except (schema.SchemaError, brainstorming.BrainstormingError, superpowers.SuperpowersError) as error:
+        if skills.remove_retired_brainstorming(project):
+            print(f"ok: removed retired skill {skills.RETIRED_BRAINSTORMING} from {skills.TARGET}")
+    except schema.SchemaError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     return 0
@@ -153,14 +153,6 @@ def gate(args):
     if run is None:
         print(f"error: {args.command} --{when} is not implemented yet", file=sys.stderr)
         return 1
-    if args.command == "grill" and args.pre:
-        if args.method is None:
-            print("error: grill --pre needs --method: " + ", ".join(grill.METHODS), file=sys.stderr)
-            return 2
-        return run(Path.cwd(), args.change, args.method)
-    if getattr(args, "method", None) is not None:
-        print("error: --method is only for grill --pre", file=sys.stderr)
-        return 2
     return run(Path.cwd(), args.change)
 
 
@@ -207,8 +199,6 @@ def main(argv=None):
         when = step.add_mutually_exclusive_group(required=True)
         when.add_argument("--pre", action="store_true", help="check that the step may start")
         when.add_argument("--post", action="store_true", help="check the step's output and record evidence")
-        if name == "grill":
-            step.add_argument("--method", choices=grill.METHODS, help="skill the interview runs through (--pre only)")
     for name, about in (("status", "report where a change is in the flow"),
                         ("trace", "report how the IDs of a change link up")):
         reports = commands.add_parser(name, help=about)

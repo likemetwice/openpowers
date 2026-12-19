@@ -244,7 +244,11 @@ artifacts:
   - id: design</script>
 <script type="text/plain" id="f-meta">schema: openpowers
 created: 2026-12-03</script>
-<script type="text/plain" id="f-grill">## Request
+<script type="text/plain" id="f-grill">## Method
+
+grilling
+
+## Request
 
 I want my todo CLI to export todos as CSV.
 
@@ -978,7 +982,7 @@ async function play(id) {
   quest("coach", "Step 1 · grill", "The agent finishes the step with the <b>--post</b> gate. It can’t judge your decisions, those are yours. It checks the <b>shape</b> everything later depends on.");
   sh = await shell("openpowers grill --change add-csv-export --post", id);
   await gate("grill --post", [
-    { file: CH + "grill.md", label: "grill.md", w: "has Request, Decisions, Out of scope and Constraints", ok: 1 },
+    { file: CH + "grill.md", label: "grill.md", w: "has Method, Request, Decisions, Out of scope and Constraints", ok: 1 },
     { file: CH + "grill.md", label: "grill.md", w: "every decision is one line: <code>- D&lt;n&gt;: text</code>", ok: 1 },
     { file: CH + "grill.md", label: "grill.md", w: "no ID is used twice", ok: 1 }
   ], id, sh);

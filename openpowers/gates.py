@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from openpowers import brainstorming, evidence, grill, history, ledger, plan, schema, skills, spec_review, superpowers, trace
+from openpowers import evidence, grill, history, ledger, plan, schema, skills, spec_review, superpowers, trace
 from openpowers import tdd
 
 
@@ -112,26 +112,20 @@ def record_step(project, change, step, problems, files, paths=None, **extra):
     return problems, record
 
 
-# Grill method -> the skill the agent interviews with, and how to get it when it is missing (ADR-0025).
-METHOD_SKILLS = {
-    "grilling": ("grilling", "install it: npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y, or pick another method"),
-    "brainstorming": (brainstorming.NAME, "run `openpowers init`"),
-    "explore": ("openspec-explore", "run `openpowers init`"),
-}
+GRILL_SKILL = "grilling"
+GRILL_INSTALL = "npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y"
 
 
-def method_problems(project, method):
-    """The skill of the grill method is installed."""
-    name, fix = METHOD_SKILLS[method]
-    if skills.find_skill(name, project, Path.home()) is None:
-        return [f"skill {name} for method {method} not found; {fix}"]
+def grill_skill_problems(project):
+    """The grilling skill is installed."""
+    if skills.find_skill(GRILL_SKILL, project, Path.home()) is None:
+        return [f"skill {GRILL_SKILL} not found; install it: {GRILL_INSTALL}"]
     return []
 
 
-def grill_pre(project, change, method):
-    """The project is initialized and the method's skill installed; create the change on the openpowers
-    schema if it does not exist, and record the method grill.md must name."""
-    problems = project_problems(project) or method_problems(project, method)
+def grill_pre(project, change):
+    """The project is initialized and grilling installed; create the change on the openpowers schema."""
+    problems = project_problems(project) or grill_skill_problems(project)
     if not problems:
         try:
             problems, lines = history.enter_branch(project, change)
@@ -152,32 +146,25 @@ def grill_pre(project, change, method):
             print(f"ok: created change {change}")
     if problems:
         return finish("grill", "pre", problems)
-    record = evidence.write(project, change, "grill-pre", [], [], method=method)
+    record = evidence.write(project, change, "grill-pre", [], [], method=GRILL_SKILL)
     code = finish("grill", "pre", [], record)
-    skill = METHOD_SKILLS[method][0]
-    source = " and write the design doc to brainstorm.md" if method == "brainstorming" else ""
-    print(f"next: interview the user with the {skill} skill{source}, then write openspec/changes/{change}/grill.md "
+    print(f"next: interview the user with the {GRILL_SKILL} skill, then write openspec/changes/{change}/grill.md "
           f"(template: `openspec instructions grill --change {change} --json`)")
     return code
 
 
 def method_record_problems(project, change, text):
-    """grill.md names the method `--pre` recorded; with brainstorming, every entry quotes brainstorm.md."""
+    """grill.md names the skill `--pre` recorded."""
     record = evidence.path(project, change, "grill-pre")
     if not record.is_file():
-        return [f"no evidence for grill --pre; run `openpowers grill --change {change} --pre --method <method>`"]
+        return [f"no evidence for grill --pre; run `openpowers grill --change {change} --pre`"]
     expected = json.loads(record.read_text()).get("method")
     found = grill.method(text)
     if found is None:
         return []  # the format check already reports a bad `## Method`
     if found != expected:
-        return [f"grill.md: `## Method` is {found}, but grill --pre was run with --method {expected}"]
-    if found != "brainstorming":
-        return []
-    source = change_dir(project, change) / "brainstorm.md"
-    if not source.is_file():
-        return [f"{source.relative_to(project)} not found; the brainstorming method writes the design doc there"]
-    return [f"grill.md: {p}" for p in grill.quote_problems(text, source.read_text())]
+        return [f"grill.md: `## Method` is {found}, but grill --pre recorded {expected}"]
+    return []
 
 
 def grill_post(project, change):
@@ -187,7 +174,6 @@ def grill_post(project, change):
     problems, files = grill_problems(project, change)
     if files[0].is_file():
         problems += method_record_problems(project, change, files[0].read_text())
-        files.append(change_dir(project, change) / "brainstorm.md")
     return finish("grill", "post", *record_step(project, change, "grill", problems, files))
 
 

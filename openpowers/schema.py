@@ -22,16 +22,11 @@ GRILL_ARTIFACT = """\
       the user did not make.
 
       Fill every section of the template:
-      - Method: one line, the method the interview ran through: `grilling`,
-        `brainstorming` or `explore`.
+      - Method: one line: `grilling`.
       - Request: the user's original request, in their words.
       - Decisions: one line per decision, `- D<n>: <decision>`, numbered from D1.
       - Out of scope: one line per excluded item, `- X<n>: <item>`.
       - Constraints: one line per constraint, `- C<n>: <constraint>`.
-
-      With the `brainstorming` method, take every entry from brainstorm.md in this
-      change and end it with a verbatim quote from that file that says it:
-      `- D1: <decision> (source: "<quote>")`.
 
       Leave Out of scope or Constraints empty only if there is nothing to list.
       Never reuse or renumber an ID: specs cite them in `Traces:` lines.

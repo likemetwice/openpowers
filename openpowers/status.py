@@ -50,7 +50,7 @@ def artifacts(project, directory, step, archived):
     if step == "archive":
         found = [directory] if archived else []
     elif step == "grill":
-        found = [directory / "grill.md", directory / "brainstorm.md"]
+        found = [directory / "grill.md"]
     elif step in ("propose", "update-change"):
         found = [directory / name for name in SPEC_FILES] + sorted((directory / "specs").glob("**/spec.md"))
     else:

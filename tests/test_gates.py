@@ -53,7 +53,7 @@ class GateTest(unittest.TestCase):
         turn_off_step_commits(self.project)
 
     def make_change(self, schema="openpowers", method="grilling"):
-        """A change that went through `grill --pre --method <method>`."""
+        """A change that went through `grill --pre`."""
         self.change.mkdir(parents=True)
         (self.change / ".openspec.yaml").write_text(f"schema: {schema}\ncreated: 2026-11-30\n")
         evidence.write(self.project, CHANGE, "grill-pre", [], [], method=method)
@@ -78,8 +78,8 @@ class GrillPre(GateTest):
         super().setUp()
         self.add_skill("grilling")
 
-    def pre(self, method="grilling"):
-        return self.gate("grill", "--pre", "--method", method)
+    def pre(self):
+        return self.gate("grill", "--pre")
 
     def test_creates_change_on_openpowers_schema(self):
         result = self.pre()
@@ -118,43 +118,17 @@ class GrillPre(GateTest):
         self.assertEqual(result.returncode, 1)
         self.assertIn("schema openpowers not found", result.stderr)
 
-    def test_needs_a_method(self):
-        result = self.gate("grill", "--pre")
+    def test_method_option_is_removed(self):
+        result = self.gate("grill", "--pre", "--method", "grilling")
         self.assertEqual(result.returncode, 2)
-        self.assertIn("grill --pre needs --method: grilling, brainstorming, explore", result.stderr)
-        self.assertFalse(self.log.exists())
-
-    def test_rejects_an_unknown_method(self):
-        self.assertEqual(self.pre("brainstorm").returncode, 2)
-
-    def test_method_is_only_for_pre(self):
-        result = self.gate("grill", "--post", "--method", "grilling")
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("--method is only for grill --pre", result.stderr)
+        self.assertIn("unrecognized arguments: --method grilling", result.stderr)
 
     def test_fails_when_grilling_is_not_installed(self):
         shutil.rmtree(self.home / ".agents")
         result = self.pre()
         self.assertEqual(result.returncode, 1)
-        self.assertIn("skill grilling for method grilling not found; install it: npx skills@latest add", result.stderr)
+        self.assertIn("skill grilling not found; install it: npx skills@latest add", result.stderr)
         self.assertFalse(self.log.exists())
-
-    def test_brainstorming_needs_the_generated_skill(self):
-        self.add_skill("brainstorming")  # the original does not count
-        result = self.pre("brainstorming")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("skill openpowers-brainstorming for method brainstorming not found; run `openpowers init`",
-                      result.stderr)
-        self.add_skill("openpowers-brainstorming", self.project / ".agents" / "skills")
-        result = self.pre("brainstorming")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("with the openpowers-brainstorming skill and write the design doc to brainstorm.md", result.stdout)
-
-    def test_explore_needs_openspec_explore(self):
-        self.assertEqual(self.pre("explore").returncode, 1)
-        self.add_skill("openspec-explore", self.project / ".agents" / "skills")
-        self.assertEqual(self.pre("explore").returncode, 0)
-
 
 class GrillPost(GateTest):
     def setUp(self):
@@ -190,74 +164,26 @@ class GrillPost(GateTest):
         (self.change / "grill.md").write_text(VALID)
         result = self.gate("grill", "--post")
         self.assertEqual(result.returncode, 1)
-        self.assertIn(f"no evidence for grill --pre; run `openpowers grill --change {CHANGE} --pre --method <method>`",
+        self.assertIn(f"no evidence for grill --pre; run `openpowers grill --change {CHANGE} --pre`",
                       result.stderr)
 
     def test_bad_method_fails(self):
         (self.change / "grill.md").write_text(VALID.replace("grilling\n", "grilling\nexplore\n", 1))
         result = self.gate("grill", "--post")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("`## Method` must be one line: `grilling`, `brainstorming`, `explore`", result.stderr)
+        self.assertIn("`## Method` must be one line: `grilling`", result.stderr)
 
-    def test_method_must_match_pre(self):
+    def test_removed_method_in_grill_fails(self):
         (self.change / "grill.md").write_text(VALID.replace("grilling\n", "explore\n", 1))
         result = self.gate("grill", "--post")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("`## Method` is explore, but grill --pre was run with --method grilling", result.stderr)
+        self.assertIn("`## Method` must be one line: `grilling`", result.stderr)
 
     def test_unknown_change_fails_without_evidence(self):
         result = self.gate("grill", "--post", change="nope")
         self.assertEqual(result.returncode, 1)
         self.assertIn("change 'nope' not found", result.stderr)
         self.assertFalse((self.project / ".openpowers" / "evidence" / "nope").exists())
-
-
-BRAINSTORM = """\
-# CSV export design
-
-We print todos to stdout as CSV, with a header
-row `id,title,done`. Importing is not part of this.
-"""
-
-BRAINSTORMED = VALID.replace("grilling\n", "brainstorming\n", 1).replace(
-    "prints to stdout.", 'prints to stdout. (source: "We print todos to stdout as CSV")').replace(
-    "with a header row.", 'with a header row. (source: "with a header row `id,title,done`")').replace(
-    "Importing CSV.", 'Importing CSV. (source: "Importing is not part of this.")').replace(
-    "Standard library only.", 'Standard library only. (source: "We print todos")')
-
-
-class GrillPostBrainstorming(GateTest):
-    def setUp(self):
-        super().setUp()
-        self.make_change(method="brainstorming")
-        (self.change / "brainstorm.md").write_text(BRAINSTORM)
-
-    def test_quotes_found_across_line_wraps_pass(self):
-        (self.change / "grill.md").write_text(BRAINSTORMED)
-        result = self.gate("grill", "--post")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f"openspec/changes/{CHANGE}/brainstorm.md", self.evidence("grill")["files"])
-
-    def test_entry_without_quote_fails(self):
-        (self.change / "grill.md").write_text(BRAINSTORMED.replace(' (source: "Importing is not part of this.")', ""))
-        result = self.gate("grill", "--post")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn('grill.md: X1 has no source quote; end it with (source: "<quote from brainstorm.md>")',
-                      result.stderr)
-
-    def test_quote_not_in_brainstorm_fails(self):
-        (self.change / "grill.md").write_text(BRAINSTORMED.replace("Importing is not part", "Importing is part"))
-        result = self.gate("grill", "--post")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("grill.md: X1: source quote not found in brainstorm.md: 'Importing is part of this.'",
-                      result.stderr)
-
-    def test_missing_brainstorm_fails(self):
-        (self.change / "brainstorm.md").unlink()
-        (self.change / "grill.md").write_text(BRAINSTORMED)
-        result = self.gate("grill", "--post")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn(f"openspec/changes/{CHANGE}/brainstorm.md not found", result.stderr)
 
 
 class ProposePre(GateTest):

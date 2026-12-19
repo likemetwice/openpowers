@@ -1,6 +1,6 @@
 # The CLI reports the state of changes as JSON
 
-**Status**: accepted (amended by 0027)
+**Status**: accepted (amended by 0027 and 0030)
 
 Tools built on openpowers, such as an editor extension, need to know where a change is in the flow and how its IDs link up: which step is next, what a step produced, which Requirement cites `D7` and on which line. The CLI already parses every file involved for its gates. So it reports that state as JSON, and a client never parses `grill.md`, specs, `plan.md` or `spec-review.md` itself: one parser, tested once.
 
@@ -28,8 +28,8 @@ Three read-only commands. They write nothing, run no gate and never call `opensp
 - `steps` lists the seven steps in flow order: grill, propose, spec-review, update-change, plan, apply, archive.
 - `state` comes from the step's evidence (0007): `pending` without a record, `passed` or `failed` from its `pass`, and `started` when `--pre` recorded a run after the last `--post` (grill and spec-review are the steps whose `--pre` records one).
 - `problems` are the ones the last `--post` recorded. `changed` lists the files that `--post` hashed and that changed since, so a client can show that a passed step is out of date. `verdict` is given for spec-review only.
-- `artifacts` are the files the step produces that exist now: grill `grill.md` and `brainstorm.md`; propose and update-change `proposal.md`, `design.md` and the specs; spec-review `spec-review.md`; plan `plan.md`; apply `apply-ledger.md`; archive the archived folder.
-- `method` is the grill method `grill --pre` recorded (0025), or `null`.
+- `artifacts` are the files the step produces that exist now: grill `grill.md`; propose and update-change `proposal.md`, `design.md` and the specs; spec-review `spec-review.md`; plan `plan.md`; apply `apply-ledger.md`; archive the archived folder.
+- `method` is `grilling` after `grill --pre` records it (0030), or `null`.
 - `next` is the step to run now: the first step that has not passed, with the review loop (0005) applied. After a `CHANGES_REQUIRED` review it is update-change, then spec-review again once update-change passed after that review; after a `PASS` it is plan. It is `null` once archive passed. `next` is a hint for the user; the step's `--pre` gate still decides.
 - An archived change is found under `openspec/changes/archive/<date>-<change>`. It reports `"archived": true` and an empty `changed` for every step: its files moved, so their hashes no longer apply.
 

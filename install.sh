@@ -15,7 +15,6 @@ say() { printf '%s\n' "$*"; }
 fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 # The global dependencies still missing, one name per line, found the way `openpowers init` finds them.
-# Optional ones (only the grilling grill method needs grilling, ADR-0025) are listed by `missing all`.
 missing() {
   python3 -c '
 import sys, tempfile
@@ -27,15 +26,15 @@ if cli.shutil.which("openspec") is None:
     print("openspec")
 if cli.find_superpowers(none, home) is None:
     print("superpowers")
-if sys.argv[2] == "all" and cli.find_skill("grilling", none, home) is None:
+if cli.find_skill("grilling", none, home) is None:
     print("grilling")
-' "$DIR" "${1:-required}" </dev/null
+' "$DIR" </dev/null
 }
 
 command_for() {
   case "$1" in
     openspec) say "npm install -g @fission-ai/openspec@latest" ;;
-    grilling) say "npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y (optional, for the grilling method)" ;;
+    grilling) say "npx skills@latest add mattpocock/skills --skill grilling -a universal -g -y" ;;
     superpowers) say "npx skills@latest add obra/superpowers -a universal -g -y" ;;
   esac
 }
@@ -86,7 +85,7 @@ main() {
   esac
 
   # 3. Missing dependencies: list, ask once, install.
-  todo="$(missing all)"
+  todo="$(missing)"
   if [ -n "$todo" ]; then
     say "Missing dependencies:"
     for dep in $todo; do say "  $dep: $(command_for "$dep")"; done
@@ -106,8 +105,6 @@ main() {
         for dep in $todo; do
           if install_one "$dep"; then
             say "ok: installed $dep"
-          elif [ "$dep" = grilling ]; then
-            say "note: installing grilling failed; it is optional, pick another grill method"
           else
             fail "installing $dep failed"
           fi

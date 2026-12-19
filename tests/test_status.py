@@ -76,9 +76,9 @@ class Document(StatusTest):
         })
 
     def test_grill_started(self):
-        self.record("grill-pre", method="brainstorming")
+        self.record("grill-pre", method="grilling")
         document = self.status()
-        self.assertEqual(document["method"], "brainstorming")
+        self.assertEqual(document["method"], "grilling")
         self.assertEqual(document["steps"][0]["state"], "started")
         self.assertEqual(document["next"], "grill")
 

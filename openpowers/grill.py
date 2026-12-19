@@ -8,10 +8,7 @@ REQUEST = "Request"
 ID_SECTIONS = {"Decisions": "D", "Out of scope": "X", "Constraints": "C"}
 SECTIONS = [METHOD, REQUEST, *ID_SECTIONS]
 
-# The skills a grill interview may run through (ADR-0025).
-METHODS = ("grilling", "brainstorming", "explore")
-# With the brainstorming method, every entry ends with a verbatim quote from brainstorm.md.
-SOURCE_QUOTE = re.compile(r' \(source: "(.+)"\)$')
+METHODS = ("grilling",)
 
 
 def sections(text):
@@ -58,24 +55,6 @@ def method(text):
     """The method in `## Method`, or None if it is not exactly one known method."""
     lines = sections(text).get(METHOD, [])
     return lines[0] if len(lines) == 1 and lines[0] in METHODS else None
-
-
-def normalize(text):
-    """Text with every run of whitespace as one space, so line wraps do not break a quote."""
-    return " ".join(text.split())
-
-
-def quote_problems(text, source):
-    """Every entry ends with a source quote that occurs in `source` (brainstorm.md)."""
-    haystack = normalize(source)
-    problems = []
-    for entry_id, entry in entries(text).items():
-        quote = SOURCE_QUOTE.search(entry)
-        if not quote:
-            problems.append(f'{entry_id} has no source quote; end it with (source: "<quote from brainstorm.md>")')
-        elif normalize(quote.group(1)) not in haystack:
-            problems.append(f"{entry_id}: source quote not found in brainstorm.md: {quote.group(1)!r}")
-    return problems
 
 
 def decision_ids(text):

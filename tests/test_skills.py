@@ -46,6 +46,25 @@ class RemoveOldCopies(unittest.TestCase):
         self.assertEqual(skills.remove_old_copies(self.project), [])
 
 
+class RemoveRetiredBrainstorming(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.project = Path(tmp.name)
+        self.skill = self.project / ".agents/skills/openpowers-brainstorming/SKILL.md"
+        self.skill.parent.mkdir(parents=True)
+
+    def test_removes_generated_copy(self):
+        self.skill.write_text(f"<!-- {skills.GENERATED_BRAINSTORMING_MARKER} -->\n")
+        self.assertTrue(skills.remove_retired_brainstorming(self.project))
+        self.assertFalse(self.skill.parent.exists())
+
+    def test_preserves_custom_skill(self):
+        self.skill.write_text("---\nname: openpowers-brainstorming\n---\n")
+        self.assertFalse(skills.remove_retired_brainstorming(self.project))
+        self.assertTrue(self.skill.is_file())
+
+
 class SpecReviewSkill(unittest.TestCase):
     """The skill follows the CLI's own words, so both must stay in sync."""
 
@@ -76,16 +95,20 @@ class SkillsCallRealGates(unittest.TestCase):
 
 
 class GrillSkill(unittest.TestCase):
-    """The grill skill offers exactly the methods the gate accepts, each with its skill (ADR-0025)."""
+    """The grill skill invokes the sole accepted interview method."""
 
-    def test_names_every_method_and_its_skill(self):
+    def test_invokes_grilling_without_asking_for_a_method(self):
         from openpowers import gates, grill
 
         skill = (TEMPLATES / "skills" / "openpowers-grill" / "SKILL.md").read_text()
-        self.assertIn("--pre --method <method>", skill)
-        for method in grill.METHODS:
-            self.assertIn(f"- `{method}`: ", skill)
-            self.assertIn(f"`{gates.METHOD_SKILLS[method][0]}` skill", skill)
+        self.assertEqual(grill.METHODS, ("grilling",))
+        self.assertEqual(gates.GRILL_SKILL, "grilling")
+        self.assertIn("openpowers grill --change <change> --pre`", skill)
+        self.assertNotIn("--method", skill)
+        self.assertIn("the `grilling` skill", skill)
+        self.assertNotIn("Ask the user which method", skill)
+        self.assertNotIn("brainstorming", skill)
+        self.assertNotIn("explore", skill)
 
 
 class ReviewPrompt(unittest.TestCase):
